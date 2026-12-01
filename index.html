@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;450;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261201-14">
+  <link rel="stylesheet" href="styles.css?v=20261201-18">
 </head>
 <body>
   <a class="skip-link" href="#main">Pular para o conteúdo</a>
@@ -35,10 +35,17 @@
         <button class="nav-link" type="button" data-view="saved">
           Meus leads <span class="nav-count" id="savedCount" hidden>0</span>
         </button>
+        <button class="nav-link" type="button" data-view="claimed">
+          Procurados <span class="nav-count" id="claimedCount" hidden>0</span>
+        </button>
         <button class="nav-link" type="button" data-open-how>Como funciona</button>
       </nav>
 
       <div class="header-actions">
+        <button class="auth-btn" type="button" id="authBtn" aria-haspopup="dialog" title="Entrar com Google">
+          <span class="auth-avatar" id="authAvatar" aria-hidden="true">?</span>
+          <span class="auth-label" id="authLabel">Entrar</span>
+        </button>
         <button class="mode-pill" type="button" id="modePill" data-open-how title="Sobre a origem dos dados">
           <span class="mode-dot" aria-hidden="true"></span>
           <span id="modeLabel">Conectando...</span>
@@ -269,6 +276,38 @@
       </div>
     </section>
 
+    <!-- PROCURADOS -->
+    <section class="saved-section" id="claimedView" hidden aria-labelledby="claimedTitle">
+      <div class="shell">
+        <div class="saved-head">
+          <div>
+            <p class="mono section-kicker">Leads chamados por você</p>
+            <h2 id="claimedTitle">Procurados</h2>
+            <p>Quando você chama um lead no WhatsApp, ele sai da busca de todos e fica aqui, só na sua conta.</p>
+          </div>
+          <div class="saved-head-actions">
+            <button class="btn btn-primary" type="button" data-view="search">Nova busca</button>
+          </div>
+        </div>
+
+        <div class="saved-stats" id="claimedStats"></div>
+
+        <div class="saved-grid" id="claimedGrid"></div>
+
+        <div class="empty-state" id="claimedEmpty" hidden>
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z"/><circle cx="12" cy="10" r="2.4"/></svg>
+          </div>
+          <h3 id="claimedEmptyTitle">Nenhum lead procurado ainda</h3>
+          <p id="claimedEmptyText">Entre com Google e chame um lead no WhatsApp. Ele sai da busca de todos e aparece aqui.</p>
+          <div class="empty-actions">
+            <button class="btn btn-primary" type="button" id="claimedLoginBtn">Entrar com Google</button>
+            <button class="btn btn-ghost" type="button" data-view="search">Buscar negócios</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- COMO FUNCIONA -->
     <section class="how-section" aria-labelledby="howTitle">
       <div class="shell">
@@ -289,8 +328,8 @@
           </article>
           <article class="how-card">
             <span class="mono">03</span>
-            <h3>Abra o WhatsApp com a mensagem pronta</h3>
-            <p>Use a mensagem gerada ou escreva e salve a sua, com atalhos para nome, cidade e serviço. Depois, acompanhe status e anotações em Meus leads.</p>
+            <h3>Chame no WhatsApp e reserve o lead</h3>
+            <p>Use a mensagem gerada ou escreva e salve a sua. Ao abrir o WhatsApp, o lead sai da busca de todos e fica em Procurados, só na sua conta. Depois, acompanhe status e anotações em Meus leads.</p>
           </article>
         </div>
         <div class="how-note">
@@ -369,6 +408,22 @@
     </div>
   </div>
 
+  <!-- MODAL: CONTA / LOGIN -->
+  <div class="modal-layer" id="authLayer" hidden>
+    <div class="modal auth-modal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+      <header class="modal-head">
+        <div>
+          <p class="mono">Sua conta</p>
+          <h2 id="authTitle">Entrar no Metier</h2>
+        </div>
+        <button class="icon-btn" type="button" data-close-auth aria-label="Fechar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="auth-body" id="authBody"></div>
+    </div>
+  </div>
+
   <!-- MODAL: COMO FUNCIONA / DADOS -->
   <div class="modal-layer" id="howLayer" hidden>
     <div class="modal info-modal" role="dialog" aria-modal="true" aria-labelledby="howModalTitle">
@@ -395,8 +450,12 @@
           <p>Nem todo telefone tem WhatsApp. O app destaca celulares como prováveis e monta o link <code>wa.me</code> apenas quando há um número com DDI. Confirme sempre antes de enviar.</p>
         </div>
         <div class="info-item">
+          <span class="mono">LOGIN E PROCURADOS</span>
+          <p>O login com Google serve para reservar os leads que você chamar. Ao abrir o WhatsApp de um lead, ele sai da busca de todos e fica em <strong>Procurados</strong>, visível apenas para a sua conta. Assim, duas pessoas não abordam o mesmo negócio. A autenticação e os leads reservados usam o Supabase.</p>
+        </div>
+        <div class="info-item">
           <span class="mono">PRIVACIDADE</span>
-          <p>Meus leads e as anotações ficam no <code>localStorage</code> deste navegador. A chave do Google fica no arquivo <code>.env</code> local. Não há login, envio automático de mensagens ou servidor de dados pessoais nesta versão.</p>
+          <p>Meus leads e as anotações ficam no <code>localStorage</code> deste navegador. A chave do Google fica no arquivo <code>.env</code> local. O e-mail e o nome da conta são usados apenas para identificar quem reservou cada lead; não há envio automático de mensagens.</p>
         </div>
         <div class="info-item">
           <span class="mono">LIMITES</span>
@@ -414,7 +473,8 @@
 
   <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-  <script src="data.js?v=20261201-14"></script>
-  <script src="app.js?v=20261201-14"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="data.js?v=20261201-18"></script>
+  <script src="app.js?v=20261201-18"></script>
 </body>
 </html>

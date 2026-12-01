@@ -17,6 +17,8 @@ o plano gratuito pode ter um cold start de até ~1 minuto após um período ocio
 - Blueprint: `garimpa`, com deploy automático a cada push.
 - Keepalive: ativo; a variável `GARIMPA_URL` já está cadastrada e o workflow foi
   executado manualmente com sucesso.
+- Login/Procurados: código pronto; ativa quando `SUPABASE_URL` e
+  `SUPABASE_ANON_KEY` forem cadastradas no Render (veja `SUPABASE.md`).
 
 As instruções abaixo servem para recriar o deploy ou publicar em outra conta.
 
@@ -103,7 +105,36 @@ cotas por usuário e revisão dos termos do Google/LGPD. Nunca comite o `.env`.
 Não ative `GARIMPA_ALLOW_KEY_SAVE=1` em uma instância pública: qualquer pessoa
 poderia trocar a chave usada pelo servidor.
 
-## 5. Atualizar o site
+## 5. Login Google e Procurados
+
+O deploy fica completo com a busca pública. Para ativar o login com Google e a
+reserva global de leads, siga `SUPABASE.md`. Resumo:
+
+1. Crie um projeto gratuito no Supabase.
+2. Rode o SQL de `SUPABASE.md` (tabela `lead_claims`, RLS e view
+   `claimed_lead_ids`).
+3. Crie o cliente OAuth no Google Cloud com o callback
+   `https://SEU-PROJETO.supabase.co/auth/v1/callback`.
+4. Ative o provedor Google no Supabase e cadastre a URL do Render em
+   **Authentication → URL Configuration**.
+5. No Render, adicione `SUPABASE_URL` e `SUPABASE_ANON_KEY` em **Environment** e
+   salve. O serviço reinicia e `/api/config` passa a responder
+   `authConfigured: true`.
+
+O `render.yaml` já declara as duas variáveis com `sync: false`; os valores ficam
+somente no painel do Render, nunca no repositório.
+
+Para conferir depois do deploy:
+
+```powershell
+Invoke-RestMethod https://garimpa-prospeccao.onrender.com/api/health
+Invoke-RestMethod https://garimpa-prospeccao.onrender.com/api/config
+```
+
+`/api/health` deve mostrar `"authConfigured": true` e `/api/config` deve trazer a
+URL do projeto e a chave pública.
+
+## 6. Atualizar o site
 
 ```powershell
 git add .
@@ -113,10 +144,13 @@ git push
 
 O Render faz o deploy automático a cada push (`autoDeploy: true`).
 
-## 6. Limites e privacidade
+## 7. Limites e privacidade
 
-- Os leads, anotações e preferências ficam no `localStorage` de cada visitante;
-  o servidor não mantém uma base de leads.
+- Os leads salvos, anotações e preferências ficam no `localStorage` de cada
+  visitante; o servidor não mantém uma base de leads.
+- Com o login ativo, o Supabase guarda apenas o ID do lead reservado, o snapshot
+  público do negócio e o ID da conta que chamou. A view pública expõe somente os
+  IDs reservados; o restante é protegido por Row Level Security.
 - O Render registra logs de acesso (incluindo IP) conforme a política dele.
 - As buscas usam Nominatim, Overpass e Photon públicos. Para volume, hospede
   instâncias próprias e revise as políticas de uso.

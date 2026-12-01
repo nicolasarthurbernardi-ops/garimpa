@@ -48,6 +48,26 @@ link público e o deploy.
     lista e do detalhe; a aba **Gerada** continua disponível.
 - Corrigido o scroll do drawer: `#drawerContent`/`.drawer-inner` com altura
   definida e `.drawer-body` com `min-height: 0`, mantendo o rodapé visível.
+- **Login com Google + Procurados** (código pronto, ativação pendente):
+  - `/api/config` entrega `supabaseUrl`, `supabaseAnonKey` e `authConfigured`;
+    `/api/health` também informa `authConfigured`.
+  - Supabase Auth no navegador (CDN supabase-js v2, PKCE, sessão persistente e
+    `detectSessionInUrl`), botão de conta no cabeçalho e modal de login.
+  - Ao clicar em **Chamar no Zap** com um número válido, o app exige login e
+    reserva o lead em `lead_claims` antes de abrir o WhatsApp.
+  - Reserva global: o lead some da busca de todos (filtro no cliente e em
+    `/api/search`, com cache curto e backoff se o Supabase falhar) e aparece em
+    **Procurados**, visível apenas para quem chamou.
+  - **Devolver à busca** apaga a reserva da própria conta e libera o lead.
+  - Se o login ainda não está configurado, o WhatsApp continua funcionando sem
+    reserva; se o visitante fecha o login, a intenção fica pendente e é concluída
+    depois do OAuth.
+  - Aba Procurados com estatísticas, cards, ação de WhatsApp e estado vazio;
+    navegação e modal responsivos no celular.
+  - Projeto Supabase próprio e exclusivo deste app, separado do `v-trace` e de
+    qualquer outro sistema (documentado em `SUPABASE.md`).
+- `SUPABASE.md` com SQL (tabela, RLS e view), Google Cloud, Supabase, Render e
+  teste com duas contas.
 - Layout responsivo, foco preso nos modais, Escape para fechar e atribuição
   “© OpenStreetMap contributors”.
 - `README.md`, `.env.example` e `.gitignore`.
@@ -96,9 +116,34 @@ link público e o deploy.
     lead e na prévia do WhatsApp;
   - mensagem gerada, “Outra versão” e cópia continuaram funcionando;
   - drawer com rolagem interna, rodapé visível e nenhum erro no console.
+- Fluxo de login/Procurados testado com um mock local do Supabase (servidor na
+  porta 4175, sem credenciais reais):
+  - visitante deslogado: o clique no WhatsApp abre o modal e grava a intenção;
+  - depois do login simulado, a reserva é concluída, o modal fecha e o WhatsApp
+    abre com o aviso “Reservado em Procurados”;
+  - o lead some da busca na hora, o contador sobe e o card aparece em Procurados
+    com data, telefone e botão de WhatsApp;
+  - **Devolver à busca** pede confirmação, apaga a reserva e zera o contador;
+  - recarregar a página mantém a sessão e a lista;
+  - sem Supabase configurado (porta 4174), a busca e o WhatsApp continuam
+    funcionando e Procurados mostra “Login ainda não ativado”;
+  - `/api/health` e `/api/config` respondem `authConfigured` corretamente com e
+    sem variáveis;
+  - filtro do servidor conferido: com variáveis de teste, `/api/search` não
+    quebra quando o Supabase está inacessível e continua devolvendo leads.
+- Checagem visual em 390 px (iframe, versão 20261201-18):
+  - cabeçalho quebra em duas linhas sem corte: marca, conta, fonte e ajuda na
+    primeira; Buscar, Meus leads, Procurados e Como funciona na segunda;
+  - hero, console, cards de Procurados e modal de login cabem na largura;
+  - `#procurados` e `#meus-leads` posicionam a seção certa abaixo do cabeçalho
+    (corrigido o scroll com `behavior: "instant"` na carga inicial);
+  - troca de aba rola até a seção da aba, não para o topo da página.
 
 ## Pendências conhecidas
 
+- **Login real ainda não ativado**: faltam um projeto Supabase e o cliente OAuth
+  do Google. O fluxo foi testado com mock; o passo a passo está em `SUPABASE.md`.
+  Sem `SUPABASE_URL`/`SUPABASE_ANON_KEY`, o site não reserva leads.
 - **Google Places não testado**: não há chave neste computador. O caminho de
   erro (chave inválida/sem faturamento) foi implementado, mas não executado.
 - A instância pública está sem chave do Google. Para habilitar, configure
@@ -117,8 +162,14 @@ link público e o deploy.
 
 ## Próximos passos
 
-1. Testar com uma chave real do Google Places (incluindo erro de cota/chave).
-2. Revisar os termos do Google e a LGPD antes de qualquer uso comercial.
-3. Avaliar paginação/limite maior no Overpass e um servidor próprio.
-4. Testar novamente em navegador após mudanças de UI e conferir responsividade.
-5. Opcional: configurar um domínio próprio no Render.
+1. Criar o projeto Supabase, rodar o SQL e ativar o Google seguindo `SUPABASE.md`.
+2. Cadastrar `SUPABASE_URL` e `SUPABASE_ANON_KEY` no Render e conferir
+   `/api/health` com `authConfigured: true`.
+3. Testar com duas contas Google reais: chamar na conta A, confirmar que o lead
+   some na conta B e que só a conta A o vê em Procurados.
+4. Testar com uma chave real do Google Places (incluindo erro de cota/chave).
+5. Revisar os termos do Google, a LGPD e as regras do WhatsApp antes de uso
+   comercial.
+6. Avaliar paginação/limite maior no Overpass e um servidor próprio.
+7. Testar novamente em navegador após mudanças de UI e conferir responsividade.
+8. Opcional: configurar um domínio próprio no Render.

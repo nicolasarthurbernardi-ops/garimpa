@@ -36,6 +36,7 @@
     `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
 
   const starIcon = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2-6.2 3.2L7 14.2 2 9.3l6.9-1L12 2Z"/></svg>';
+  const googleIcon = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.3-.4-3.5Z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7Z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44Z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4.1 5.5l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.3-.4-3.5Z"/></svg>';
 
   /* ============ UTILIDADES ============ */
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -195,6 +196,7 @@
   const SAVED_KEY = "garimpa_saved_v2";
   const PREFS_KEY = "garimpa_prefs_v2";
   const CUSTOM_MESSAGE_KEY = "metier_custom_message_v1";
+  const PENDING_CLAIM_KEY = "metier_pending_claim_v1";
   const DEFAULT_CITY = "São Paulo";
   const DEFAULT_CATEGORIES = ["salao", "petshop"];
   const MAX_CATEGORIES = 5;
@@ -266,18 +268,28 @@
     pitchVariant: {},
     customMessage: typeof initialCustomMessage === "string" ? initialCustomMessage : "",
     messageMode: typeof initialCustomMessage === "string" && initialCustomMessage.trim() ? "custom" : "generated",
+    authConfigured: false,
+    authReady: false,
+    session: null,
+    user: null,
+    claims: [],
+    claimedIds: new Set(),
+    claiming: new Set(),
+    claimsLoading: false,
     loading: false,
     token: 0,
     baseCount: 0,
     hasSearched: false,
     lastSource: "",
     lastError: "",
+    claimedFiltered: 0,
     coverage: null,
     abort: null,
   };
 
   let prefsTimer = null;
   let customMessageTimer = null;
+  let supabaseClient = null;
   let lastFocus = null;
   let cityTimer = null;
   let cityAbort = null;
@@ -338,6 +350,7 @@
     const selected = state.categories;
     const nq = norm(state.neighborhood);
     return state.data.filter((lead) => {
+      if (state.claimedIds.has(lead.id)) return false;
       if (selected.length && !selected.includes(lead.category)) return false;
       if (nq && !(norm(lead.neighborhood).includes(nq) || norm(lead.address).includes(nq))) return false;
       if (state.onlyNoSite && lead.hasWebsite) return false;
@@ -426,8 +439,10 @@
   function scrollToResults() {
     const target = $("#resultsView");
     if (!target) return;
-    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-    const top = target.getBoundingClientRect().top + window.scrollY - 74;
+    const header = $("#siteHeader");
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+    const offset = (header ? header.offsetHeight : 74) + 4;
+    const top = target.getBoundingClientRect().top + window.scrollY - offset;
     window.scrollTo({ top, behavior });
   }
 
@@ -490,14 +505,18 @@
         neighborhood: state.neighborhood.trim(),
         source: "auto",
       });
+      const claimsPromise = loadClaimedIds();
       const res = await fetch(`/api/search?${params.toString()}`, { cache: "no-store", signal: controller.signal });
       const data = await res.json().catch(() => ({}));
       if (token !== state.token) return;
       if (!res.ok) throw new Error(data.error || `erro ${res.status}`);
+      await claimsPromise;
 
       if (data.googleReady === false) state.googleReady = false;
       if (data.googleReady === true) state.googleReady = true;
       state.data = Array.isArray(data.leads) ? data.leads.map(hydrateLead) : [];
+      state.data = state.data.filter((lead) => !state.claimedIds.has(lead.id));
+      state.claimedFiltered = Number(data.claimedFiltered) || 0;
       state.lastSource = data.source || "openstreetmap";
       state.mode = state.lastSource;
       state.coverage = data.coverage || null;
@@ -567,7 +586,7 @@
       : !state.hasSearched
         ? "Os resultados são reais. A fonte aparece no topo desta seção."
         : list.length
-          ? `${plural(list.length, "negócio no filtro atual", "negócios no filtro atual")} · ${whats} com WhatsApp · ${insta} só no Instagram${qSuffix()}${neighborhoodPhrase}`
+          ? `${plural(list.length, "negócio no filtro atual", "negócios no filtro atual")} · ${whats} com WhatsApp · ${insta} só no Instagram${qSuffix()}${neighborhoodPhrase}${state.claimedFiltered ? ` · ${plural(state.claimedFiltered, "já procurado oculto", "já procurados ocultos")}` : ""}`
           : "Nenhum negócio encontrado com o recorte atual.";
 
     $("#resultsGrid").innerHTML = visibleList.map(renderCard).join("");
@@ -807,7 +826,535 @@
   }
 
   function findLead(id) {
-    return state.data.find((l) => l.id === id) || (state.saved[id] && state.saved[id].lead) || null;
+    const own = state.claims.find((entry) => entry.lead && entry.lead.id === id);
+    return state.data.find((l) => l.id === id)
+      || (state.saved[id] && state.saved[id].lead)
+      || (own && own.lead)
+      || null;
+  }
+
+  function isOwnClaim(id) {
+    return state.claims.some((entry) => entry.lead && entry.lead.id === id);
+  }
+
+  /* ============ LOGIN E PROCURADOS ============ */
+  let pendingProcessing = false;
+  let claimsWarned = false;
+  let claimsTimer = null;
+
+  function authMeta() {
+    return state.user?.user_metadata || {};
+  }
+
+  function authName() {
+    const meta = authMeta();
+    return String(meta.full_name || meta.name || meta.user_name || state.user?.email || "").trim();
+  }
+
+  function authFirstName() {
+    return authName().split(/\s+/)[0] || "";
+  }
+
+  function authAvatar() {
+    const meta = authMeta();
+    return String(meta.avatar_url || meta.picture || "").trim();
+  }
+
+  function authInitial() {
+    return (authName() || state.user?.email || "?").trim().charAt(0).toUpperCase() || "?";
+  }
+
+  function setSession(session) {
+    state.session = session || null;
+    state.user = session?.user || null;
+  }
+
+  function renderAuthButton() {
+    const btn = $("#authBtn");
+    const avatar = $("#authAvatar");
+    const label = $("#authLabel");
+    if (!btn || !avatar || !label) return;
+    const user = state.user;
+    btn.classList.toggle("is-logged-in", !!user);
+    if (user) {
+      const name = authFirstName() || "Conta";
+      const picture = authAvatar();
+      label.textContent = name;
+      btn.title = authName() || user.email || "Sua conta";
+      btn.setAttribute("aria-label", `Sua conta: ${authName() || user.email || "Google"}`);
+      avatar.innerHTML = picture
+        ? `<img src="${esc(picture)}" alt="${esc(authInitial())}" referrerpolicy="no-referrer">`
+        : esc(authInitial());
+    } else {
+      label.textContent = "Entrar";
+      btn.title = state.authConfigured ? "Entrar com Google" : "Login em ativação";
+      btn.setAttribute("aria-label", state.authConfigured ? "Entrar com Google" : "Login em ativação");
+      avatar.textContent = "?";
+    }
+  }
+
+  function renderAuthModal(reason = "") {
+    const body = $("#authBody");
+    const title = $("#authTitle");
+    if (!body) return;
+    if (title) title.textContent = state.user ? "Sua conta" : "Entrar no Metier";
+    if (state.user) {
+      const name = authName() || "Sua conta";
+      const email = state.user.email || "";
+      const picture = authAvatar();
+      const n = state.claims.length;
+      body.innerHTML = `
+        <div class="auth-account">
+          <span class="auth-avatar">${picture ? `<img src="${esc(picture)}" alt="${esc(authInitial())}" referrerpolicy="no-referrer">` : esc(authInitial())}</span>
+          <div><strong>${esc(name)}</strong><span>${esc(email)}</span></div>
+        </div>
+        <p class="auth-note">${n
+          ? `${plural(n, "lead reservado", "leads reservados")} em Procurados.`
+          : "Nenhum lead reservado ainda. Ao chamar alguém no WhatsApp, ele fica em Procurados."}</p>
+        <div class="auth-actions">
+          <button class="btn btn-primary" type="button" data-view="claimed">Ver Procurados${n ? ` (${n})` : ""}</button>
+          <button class="btn btn-ghost" type="button" id="authSignOut">Sair da conta</button>
+        </div>
+        <p class="auth-note">A conta identifica quem chamou cada lead. Meus leads e a mensagem salva continuam neste navegador.</p>`;
+      return;
+    }
+
+    if (!state.authConfigured) {
+      body.innerHTML = `
+        <div class="auth-provider">${googleIcon}<div><strong>Login com Google</strong><span>Ativação pendente neste servidor</span></div></div>
+        <p class="auth-note">O login e os leads reservados precisam de um projeto Supabase com o provedor Google ativado.${IS_LOCAL_HOST ? " As instruções estão em <code>SUPABASE.md</code>." : " O administrador do site precisa concluir essa configuração."}</p>
+        ${IS_LOCAL_HOST ? '<div class="auth-setup">No arquivo <code>.env</code> (ou no Render), preencha <code>SUPABASE_URL</code> e <code>SUPABASE_ANON_KEY</code>. Depois rode o SQL de <code>SUPABASE.md</code> e ative o Google no Supabase.</div>' : ""}
+        <p class="auth-note">Enquanto isso, a busca e o WhatsApp continuam funcionando. Os leads ainda não são reservados entre contas.</p>`;
+      return;
+    }
+
+    if (!supabaseClient) {
+      body.innerHTML = '<p class="auth-note">Não foi possível carregar o componente de login. Verifique a conexão e recarregue a página.</p>';
+      return;
+    }
+
+    body.innerHTML = `
+      <div class="auth-provider">${googleIcon}<div><strong>Login com Google</strong><span>Use sua conta Gmail para reservar os leads que chamar.</span></div></div>
+      ${reason ? `<p class="auth-note">${esc(reason)}</p>` : ""}
+      <button class="btn btn-primary auth-google" type="button" id="googleSignIn">${googleIcon}<span>Continuar com Google</span></button>
+      <p class="auth-note">Ao chamar um lead, ele sai da busca de todos e fica em <strong>Procurados</strong>, só na sua conta. É assim que duas pessoas não abordam o mesmo negócio.</p>
+      <p class="auth-note">A conta é usada apenas para identificar quem reservou cada lead; nada é enviado ao negócio automaticamente.</p>`;
+  }
+
+  function openAuth(reason = "") {
+    renderAuthModal(reason);
+    openLayer($("#authLayer"));
+  }
+
+  function closeAuth() {
+    closeLayer($("#authLayer"));
+  }
+
+  async function signInWithGoogle() {
+    if (!supabaseClient) {
+      toast("O componente de login não carregou. Recarregue a página.", { tone: "warn" });
+      return;
+    }
+    const button = $("#googleSignIn");
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Abrindo o Google...";
+    }
+    const { error } = await supabaseClient.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${location.origin}${location.pathname}`,
+      },
+    });
+    if (error) {
+      if (button) {
+        button.disabled = false;
+        button.innerHTML = `${googleIcon}<span>Continuar com Google</span>`;
+      }
+      toast(`Não foi possível abrir o login: ${error.message || "erro desconhecido"}.`, { tone: "warn", duration: 8000 });
+    }
+  }
+
+  async function signOut() {
+    if (!supabaseClient) return;
+    const button = $("#authSignOut");
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Saindo...";
+    }
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) {
+      if (button) {
+        button.disabled = false;
+        button.textContent = "Sair da conta";
+      }
+      toast("Não foi possível sair agora. Tente novamente.", { tone: "warn" });
+      return;
+    }
+    setSession(null);
+    state.claims = [];
+    state.claimsLoading = false;
+    updateClaimedCount();
+    updateSavedCount();
+    renderAuthButton();
+    renderAuthModal();
+    if (state.view === "claimed") renderClaimed();
+    if (state.view === "saved") renderSaved();
+    toast("Você saiu da conta. Os leads que você chamou continuam reservados.");
+  }
+
+  async function initAuth() {
+    let configLoaded = false;
+    try {
+      const res = await fetch("/api/config", { cache: "no-store" });
+      if (!res.ok) throw new Error(`config ${res.status}`);
+      const config = await res.json();
+      configLoaded = true;
+      state.authConfigured = !!config.authConfigured;
+      if (state.authConfigured) {
+        if (!window.supabase || typeof window.supabase.createClient !== "function") {
+          throw new Error("supabase-js não carregou");
+        }
+        supabaseClient = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey, {
+          auth: {
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: true,
+            flowType: "pkce",
+          },
+        });
+      }
+    } catch (error) {
+      if (!configLoaded) state.authConfigured = false;
+      supabaseClient = null;
+      console.warn("Login indisponível:", error.message || error);
+    }
+
+    state.authReady = true;
+    renderAuthButton();
+    renderClaimed();
+
+    if (!supabaseClient) return;
+
+    try {
+      const { data } = await supabaseClient.auth.getSession();
+      setSession(data ? data.session : null);
+      renderAuthButton();
+      supabaseClient.auth.onAuthStateChange((_event, session) => {
+        // O callback do Supabase não deve rodar consultas assíncronas diretamente.
+        setTimeout(() => { handleAuthChange(session); }, 0);
+      });
+      await loadClaimedIds();
+      if (state.user) {
+        await loadClaims();
+        await processPendingClaim();
+      }
+      scheduleClaimsRefresh();
+    } catch (error) {
+      console.warn("Sessão indisponível:", error.message || error);
+    }
+    renderClaimed();
+  }
+
+  async function handleAuthChange(session) {
+    const previous = state.user?.id || "";
+    setSession(session);
+    renderAuthButton();
+    if (state.user) {
+      await loadClaims();
+      await loadClaimedIds();
+      await processPendingClaim();
+      scheduleClaimsRefresh();
+    } else {
+      state.claims = [];
+      state.claimsLoading = false;
+      updateClaimedCount();
+      updateSavedCount();
+      if (state.view === "saved") renderSaved();
+      if (state.view === "claimed") renderClaimed();
+    }
+    if (previous !== (state.user?.id || "") && $("#authLayer").classList.contains("is-open")) {
+      renderAuthModal();
+    }
+  }
+
+  function scheduleClaimsRefresh() {
+    clearInterval(claimsTimer);
+    claimsTimer = setInterval(() => {
+      if (document.hidden || !supabaseClient) return;
+      loadClaimedIds();
+      if (state.user) loadClaims();
+    }, 60000);
+  }
+
+  async function loadClaimedIds() {
+    if (!supabaseClient) return;
+    try {
+      const { data, error } = await supabaseClient.from("claimed_lead_ids").select("lead_id");
+      if (error) throw error;
+      const next = new Set((data || []).map((row) => row.lead_id).filter(Boolean));
+      state.claims.forEach((entry) => next.add(entry.lead.id));
+      state.claimedIds = next;
+      applyClaimsToData();
+      updateSavedCount();
+      if (state.view === "saved") renderSaved();
+      if (state.view === "claimed") renderClaimed();
+    } catch (error) {
+      if (!claimsWarned) {
+        claimsWarned = true;
+        console.warn("Não foi possível carregar os leads procurados:", error.message || error);
+      }
+    }
+  }
+
+  function applyClaimsToData() {
+    if (!state.claimedIds.size) return;
+    const before = state.data.length;
+    state.data = state.data.filter((lead) => !state.claimedIds.has(lead.id));
+    if (before !== state.data.length) {
+      renderResults();
+      renderNeighborhoodList();
+    }
+  }
+
+  async function loadClaims() {
+    if (!supabaseClient || !state.user) return;
+    state.claimsLoading = true;
+    try {
+      const { data, error } = await supabaseClient
+        .from("lead_claims")
+        .select("lead_id, lead, claimed_at")
+        .order("claimed_at", { ascending: false });
+      if (error) throw error;
+      state.claims = (data || [])
+        .map((row) => {
+          const raw = row.lead && typeof row.lead === "object" ? row.lead : {};
+          return {
+            lead: hydrateLead({ ...raw, id: row.lead_id || raw.id }),
+            claimedAt: row.claimed_at,
+          };
+        })
+        .filter((entry) => entry.lead && entry.lead.name);
+      state.claims.forEach((entry) => state.claimedIds.add(entry.lead.id));
+    } catch (error) {
+      console.warn("Não foi possível carregar seus procurados:", error.message || error);
+      if (!claimsWarned) {
+        claimsWarned = true;
+        toast("Não foi possível carregar Procurados agora.", { tone: "warn" });
+      }
+    } finally {
+      state.claimsLoading = false;
+      updateClaimedCount();
+      updateSavedCount();
+      if (state.view === "saved") renderSaved();
+      if (state.view === "claimed") renderClaimed();
+      renderAuthButton();
+    }
+  }
+
+  async function claimLead(lead, { silent = false } = {}) {
+    if (!supabaseClient || !state.user) return { ok: false, needLogin: true };
+    const { error } = await supabaseClient.from("lead_claims").insert({
+      lead_id: lead.id,
+      user_id: state.user.id,
+      lead: { ...lead },
+    });
+    if (error) {
+      if (error.code === "23505") {
+        markLeadClaimed(lead.id, null);
+        if (!silent) {
+          toast("Este lead já foi chamado por outra pessoa. Ele saiu da busca.", { tone: "warn", duration: 7500 });
+        }
+        return { ok: false, taken: true };
+      }
+      console.warn("Falha ao reservar lead:", error);
+      if (!silent) toast(claimErrorText(error), { tone: "warn", duration: 8500 });
+      return { ok: false, error };
+    }
+    markLeadClaimed(lead.id, { lead: hydrateLead(lead), claimedAt: new Date().toISOString() });
+    if (!silent) {
+      toast(`${lead.name} reservado em Procurados. Outras pessoas não veem mais este lead.`, { duration: 7000 });
+    }
+    return { ok: true };
+  }
+
+  function claimErrorText(error) {
+    const code = String(error?.code || "");
+    const message = String(error?.message || "");
+    if (code === "42P01" || /does not exist|schema cache/i.test(message)) {
+      return IS_LOCAL_HOST
+        ? "A tabela de Procurados ainda não existe. Rode o SQL de SUPABASE.md no Supabase."
+        : "A reserva de leads ainda não está ativa. Avise o administrador do site.";
+    }
+    if (code === "42501" || /row-level security|permission denied/i.test(message)) {
+      return IS_LOCAL_HOST
+        ? "As políticas de acesso não permitem reservar. Confira o SQL de SUPABASE.md."
+        : "Não foi possível reservar este lead agora. Tente novamente.";
+    }
+    return "Não foi possível reservar este lead agora. Verifique a conexão e tente novamente.";
+  }
+
+  function markLeadClaimed(id, entry) {
+    state.claimedIds.add(id);
+    state.data = state.data.filter((lead) => lead.id !== id);
+    if (entry && !state.claims.some((claim) => claim.lead.id === id)) {
+      state.claims.unshift(entry);
+    }
+    if (state.saved[id]) {
+      delete state.saved[id];
+      persistSaved();
+      updateSavedCount();
+      refreshSaveButtons(id);
+      if (state.view === "saved") renderSaved();
+    }
+    updateClaimedCount();
+    renderResults();
+    renderNeighborhoodList();
+    if (state.view === "claimed") renderClaimed();
+    if (state.activeLead && state.activeLead.id === id) refreshDrawerSaveState();
+  }
+
+  async function releaseClaim(id) {
+    if (!supabaseClient || !state.user) return;
+    const entry = state.claims.find((claim) => claim.lead.id === id);
+    if (!entry) return;
+    if (!window.confirm(`Devolver ${entry.lead.name} para a busca de todos? Outra pessoa poderá chamar este lead.`)) return;
+    const { error } = await supabaseClient.from("lead_claims").delete().eq("lead_id", id);
+    if (error) {
+      console.warn("Falha ao devolver lead:", error);
+      toast("Não foi possível devolver o lead agora. Tente novamente.", { tone: "warn" });
+      return;
+    }
+    state.claims = state.claims.filter((claim) => claim.lead.id !== id);
+    state.claimedIds.delete(id);
+    updateClaimedCount();
+    updateSavedCount();
+    renderClaimed();
+    if (state.view === "saved") renderSaved();
+    toast(`${entry.lead.name} voltou para a busca. Faça uma nova busca para vê-lo novamente.`);
+  }
+
+  function queuePendingClaim(lead, message) {
+    saveJSON(PENDING_CLAIM_KEY, { lead: { ...lead }, message: message || "", at: Date.now() });
+  }
+
+  async function processPendingClaim() {
+    if (pendingProcessing || !supabaseClient || !state.user) return;
+    const pending = loadJSON(PENDING_CLAIM_KEY, null);
+    if (!pending || !pending.lead || !pending.lead.id) return;
+    if (pending.at && Date.now() - Number(pending.at) > 30 * 60 * 1000) {
+      localStorage.removeItem(PENDING_CLAIM_KEY);
+      return;
+    }
+    pendingProcessing = true;
+    try {
+      const lead = hydrateLead(pending.lead);
+      const result = await claimLead(lead, { silent: true });
+      if (result.ok || result.taken) localStorage.removeItem(PENDING_CLAIM_KEY);
+      if (result.ok) {
+        toast(`${lead.name} reservado em Procurados.`);
+        closeAuth();
+        openZap(lead, pending.message || buildPitch(lead, state.offer, state.pitchVariant[lead.id] || 0), { claimed: true });
+      } else if (result.taken) {
+        toast("Este lead já foi chamado por outra pessoa. Ele saiu da busca.", { tone: "warn", duration: 7500 });
+      }
+    } finally {
+      pendingProcessing = false;
+    }
+  }
+
+  function updateClaimedCount() {
+    const n = state.claims.length;
+    const badge = $("#claimedCount");
+    if (!badge) return;
+    badge.textContent = n > 99 ? "99+" : String(n);
+    badge.hidden = n === 0;
+  }
+
+  function renderClaimed() {
+    updateClaimedCount();
+    const stats = $("#claimedStats");
+    if (!stats) return;
+    const all = state.claims;
+    const whats = all.filter((entry) => entry.lead.whatsapp).length;
+    const cities = new Set(all.map((entry) => String(entry.lead.city || "").trim()).filter(Boolean)).size;
+    stats.innerHTML = [
+      ["Procurados", all.length, true],
+      ["Com WhatsApp", whats, false],
+      ["Cidades", cities, false],
+    ].map(([label, value, accent]) => `<div class="stat-card"><span>${label}</span><strong class="${accent ? "accent" : ""}">${value}</strong></div>`).join("");
+
+    const empty = $("#claimedEmpty");
+    const grid = $("#claimedGrid");
+    const loginBtn = $("#claimedLoginBtn");
+    const title = $("#claimedEmptyTitle");
+    const text = $("#claimedEmptyText");
+    if (!empty || !grid || !loginBtn || !title || !text) return;
+
+    if (!state.authReady) {
+      grid.innerHTML = "";
+      empty.hidden = false;
+      title.textContent = "Verificando a sua conta...";
+      text.textContent = "Aguarde um instante enquanto conferimos o login e os leads reservados.";
+      loginBtn.hidden = true;
+      return;
+    }
+
+    if (!state.user) {
+      grid.innerHTML = "";
+      empty.hidden = false;
+      loginBtn.hidden = false;
+      title.textContent = state.authConfigured ? "Entre para ver seus Procurados" : "Login ainda não ativado";
+      text.textContent = state.authConfigured
+        ? "Os leads que você chamar ficam reservados na sua conta. Entre com Google para ver a sua lista."
+        : "O login com Google e a reserva de leads precisam ser configurados no servidor. Enquanto isso, a busca e o WhatsApp continuam funcionando.";
+      loginBtn.textContent = state.authConfigured ? "Entrar com Google" : "Entenda o login";
+      return;
+    }
+
+    loginBtn.hidden = true;
+    if (!all.length) {
+      grid.innerHTML = "";
+      empty.hidden = false;
+      title.textContent = state.claimsLoading ? "Carregando seus Procurados..." : "Nenhum lead procurado ainda";
+      text.textContent = state.claimsLoading
+        ? "Buscando os leads reservados na sua conta."
+        : "Ao chamar um lead no WhatsApp, ele sai da busca de todos e aparece aqui, só na sua conta.";
+      return;
+    }
+
+    empty.hidden = true;
+    grid.innerHTML = all.map(renderClaimedCard).join("");
+  }
+
+  function renderClaimedCard(entry) {
+    const lead = entry.lead;
+    const cat = categoryOf(lead.category);
+    const claimedDate = new Date(entry.claimedAt || Date.now());
+    const date = `${String(claimedDate.getDate()).padStart(2, "0")}/${String(claimedDate.getMonth() + 1).padStart(2, "0")}`;
+    const phone = lead.phone ? formatPhone(lead.phone) : "";
+    return `<article class="saved-card claimed-card">
+      <div class="saved-card-head">
+        <span class="cat-tile tone-${esc(lead.category)}">${icon(lead.category)}</span>
+        <div class="saved-card-title">
+          <button type="button" data-open-lead="${esc(lead.id)}" title="Abrir detalhes de ${esc(lead.name)}">${esc(lead.name)}</button>
+          <p>${esc(cat.label)} · ${esc(lead.city)}${lead.neighborhood ? `, ${esc(lead.neighborhood)}` : ""}</p>
+        </div>
+        <span class="badge badge-claimed">Procurado</span>
+      </div>
+      <div class="saved-card-meta">
+        ${lead.whatsapp ? '<span class="badge badge-zap">WhatsApp</span>' : phone ? '<span class="badge badge-muted">Telefone</span>' : '<span class="badge badge-muted">Sem telefone</span>'}
+        <span class="badge badge-muted">${esc(sourceLabel(lead.source))}</span>
+        ${phone ? `<span class="mono" style="font-size:8px;text-transform:none;letter-spacing:0">${esc(phone)}</span>` : ""}
+      </div>
+      <div class="saved-card-foot">
+        <span class="saved-date">chamado ${date}</span>
+        <div class="saved-actions">
+          <button class="link-mini" type="button" data-release-claim="${esc(lead.id)}">Devolver à busca</button>
+          <button class="btn-zap" type="button" data-claimed-zap="${esc(lead.id)}"${phone ? "" : ' disabled title="Sem telefone cadastrado"'}>${icon("zap")} WhatsApp</button>
+        </div>
+      </div>
+    </article>`;
   }
 
   /* ============ SUGESTÕES DE CIDADE ============ */
@@ -954,16 +1501,57 @@
     updateSourceUI();
     updateSearchCount();
     bindEvents();
+    reportAuthRedirectError();
 
-    if (location.hash === "#meus-leads") {
-      setView("saved", { scroll: false, updateHash: false });
-    } else {
-      setView("search", { scroll: false, updateHash: false });
-    }
+    const initialView = viewFromHash();
+    setView(initialView, { scroll: false, updateHash: false });
     renderResults();
+    renderClaimed();
+    if (initialView !== "search") {
+      requestAnimationFrame(() => scrollToView(initialView, { instant: true }));
+    }
 
+    initAuth();
     checkServer();
     window.addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden || !supabaseClient) return;
+      loadClaimedIds();
+      if (state.user) loadClaims();
+    });
+  }
+
+  function viewFromHash() {
+    if (location.hash === "#meus-leads") return "saved";
+    if (location.hash === "#procurados") return "claimed";
+    return "search";
+  }
+
+  function viewTarget(view) {
+    if (view === "saved") return $("#savedView");
+    if (view === "claimed") return $("#claimedView");
+    return $("#searchConsole");
+  }
+
+  function scrollToView(view, { instant = false } = {}) {
+    const target = viewTarget(view);
+    if (!target) return;
+    const header = $("#siteHeader");
+    const behavior = instant || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+    const offset = (header ? header.offsetHeight : 74) + 8;
+    const top = target.getBoundingClientRect().top + window.scrollY - offset;
+    window.scrollTo({ top: Math.max(0, top), behavior });
+  }
+
+  function reportAuthRedirectError() {
+    const hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
+    const searchParams = new URLSearchParams(location.search);
+    const description = hashParams.get("error_description") || searchParams.get("error_description");
+    if (!description) return;
+    toast(`Login não concluído: ${description}`, { tone: "warn", duration: 10000 });
+    if (hashParams.has("error")) {
+      history.replaceState(null, "", `${location.pathname}${location.search}#buscar`);
+    }
   }
 
   async function checkServer() {
@@ -1018,7 +1606,9 @@
 
   /* ============ MEUS LEADS ============ */
   function savedEntries() {
-    return Object.values(state.saved).sort((a, b) => b.savedAt - a.savedAt);
+    return Object.values(state.saved)
+      .filter((entry) => entry.lead && !state.claimedIds.has(entry.lead.id))
+      .sort((a, b) => b.savedAt - a.savedAt);
   }
 
   function filteredSaved() {
@@ -1027,8 +1617,9 @@
   }
 
   function updateSavedCount() {
-    const n = Object.keys(state.saved).length;
+    const n = savedEntries().length;
     const badge = $("#savedCount");
+    if (!badge) return;
     badge.textContent = n > 99 ? "99+" : String(n);
     badge.hidden = n === 0;
     const exportLabel = $("#exportLabel");
@@ -1156,6 +1747,10 @@
 
   function toggleSave(lead) {
     if (!lead) return;
+    if (state.claimedIds.has(lead.id)) {
+      toast("Este lead já foi chamado e está em Procurados.", { tone: "warn" });
+      return;
+    }
     if (state.saved[lead.id]) removeSaved(lead.id);
     else saveLead(lead);
   }
@@ -1168,12 +1763,16 @@
 
   function refreshDrawerSaveState() {
     if (!state.activeLead) return;
-    const entry = state.saved[state.activeLead.id];
+    const id = state.activeLead.id;
+    const entry = state.saved[id];
+    const claimed = state.claimedIds.has(id);
     const btn = $("#drawerSave");
     if (btn) {
-      btn.classList.toggle("is-saved", !!entry);
-      btn.innerHTML = `${icon("bookmark")} ${entry ? "Salvo" : "Salvar lead"}`;
-      btn.setAttribute("aria-pressed", entry ? "true" : "false");
+      btn.classList.toggle("is-saved", !!entry || claimed);
+      btn.innerHTML = `${icon(claimed ? "check" : "bookmark")} ${claimed ? "Em Procurados" : entry ? "Salvo" : "Salvar lead"}`;
+      btn.setAttribute("aria-pressed", entry || claimed ? "true" : "false");
+      btn.disabled = claimed;
+      btn.title = claimed ? "Este lead está em Procurados" : "";
     }
     const select = $("#drawerStatus");
     if (select && entry) select.value = entry.status;
@@ -1339,6 +1938,7 @@
   function renderDrawer(lead) {
     const cat = categoryOf(lead.category);
     const entry = state.saved[lead.id];
+    const claimed = state.claimedIds.has(lead.id);
     const status = entry ? entry.status : "novo";
     const presence = presenceInfo(lead);
     const phone = lead.phone ? formatPhone(lead.phone) : "";
@@ -1374,6 +1974,7 @@
           <button class="icon-btn" type="button" id="drawerClose" aria-label="Fechar detalhes">${icon("close")}</button>
         </header>
         <div class="drawer-body">
+          ${claimed ? `<p class="drawer-claim">${icon("check")}<span>Este lead está em <strong>Procurados</strong>, reservado para a sua conta.</span></p>` : ""}
           <div class="signal-grid">
             ${signalCard(lead.source === "google" ? "Google" : "OSM", metaValue, metaSub, lead.rating >= 4.5 ? "ok" : "neutral")}
             ${signalCard("Site", lead.hasWebsite ? "Site próprio" : "Não encontrado", lead.hasWebsite ? "presença encontrada" : "oportunidade para site", lead.hasWebsite ? "neutral" : "warn")}
@@ -1444,11 +2045,11 @@
               <span>Anotações</span>
               <textarea class="note-box" id="drawerNote" placeholder="Ex.: falei no WhatsApp, pediu para retornar na terça...">${esc(entry ? entry.note : "")}</textarea>
             </label>
-            <p class="pitch-hint">${entry ? "Este lead está em Meus leads. Suas alterações são salvas automaticamente." : "Ao mudar o status ou escrever uma nota, o lead entra em Meus leads."}</p>
+            <p class="pitch-hint">${claimed ? "Este lead está em Procurados. Use a aba Procurados para acompanhar os contatos já chamados." : entry ? "Este lead está em Meus leads. Suas alterações são salvas automaticamente." : "Ao mudar o status ou escrever uma nota, o lead entra em Meus leads."}</p>
           </section>
         </div>
         <footer class="drawer-foot">
-          <button class="btn btn-ghost btn-save${entry ? " is-saved" : ""}" type="button" id="drawerSave" aria-pressed="${entry ? "true" : "false"}">${icon("bookmark")} ${entry ? "Salvo" : "Salvar lead"}</button>
+          <button class="btn btn-ghost btn-save${entry || claimed ? " is-saved" : ""}" type="button" id="drawerSave" aria-pressed="${entry || claimed ? "true" : "false"}"${claimed ? " disabled title=\"Este lead está em Procurados\"" : ""}>${icon(claimed ? "check" : "bookmark")} ${claimed ? "Em Procurados" : entry ? "Salvo" : "Salvar lead"}</button>
           <button class="btn btn-primary" type="button" id="drawerZap"${phone ? "" : " disabled"}>${icon("zap")} ${phone ? "Chamar no Zap" : "Sem telefone"}</button>
         </footer>
       </div>`;
@@ -1462,7 +2063,7 @@
         $("#drawerCustom").focus({ preventScroll: true });
         return;
       }
-      openZap(lead, message);
+      startWhatsApp(lead, message);
     });
     $("#drawerCopy").addEventListener("click", async () => {
       const ok = await copyText(currentDrawerMessage(lead));
@@ -1632,15 +2233,49 @@
     if (!lead) return;
     const custom = hasCustomMessage() ? fillTemplate(state.customMessage, lead) : "";
     const message = custom || state.drafts[lead.id] || buildPitch(lead, state.offer, state.pitchVariant[lead.id] || 0);
-    openZap(lead, message);
+    startWhatsApp(lead, message);
   }
 
-  function openZap(lead, message) {
+  async function startWhatsApp(lead, message) {
+    if (!lead) return;
+    const canOpen = !!waNumber(lead.phone, lead.country);
+    if (!canOpen) {
+      openZap(lead, message);
+      return;
+    }
+    if (state.claimedIds.has(lead.id)) {
+      if (isOwnClaim(lead.id)) openZap(lead, message, { claimed: true });
+      else toast("Este lead já foi chamado por outra pessoa. Ele saiu da busca.", { tone: "warn", duration: 7000 });
+      return;
+    }
+    // Sem Supabase configurado, o app segue funcionando como antes.
+    if (!state.authConfigured) {
+      openZap(lead, message);
+      return;
+    }
+    if (!state.user) {
+      queuePendingClaim(lead, message);
+      openAuth("Entre com Google para reservar este lead. Assim que entrar, a conversa continua daqui.");
+      toast("Entre com Google para reservar este lead antes de chamar.", { duration: 7000 });
+      return;
+    }
+    if (state.claiming.has(lead.id)) return;
+    state.claiming.add(lead.id);
+    try {
+      const result = await claimLead(lead);
+      if (result.ok) openZap(lead, message, { claimed: true });
+    } finally {
+      state.claiming.delete(lead.id);
+    }
+  }
+
+  function openZap(lead, message, { claimed = false } = {}) {
     const initial = (lead.name || "?").trim().charAt(0).toUpperCase();
     const phone = lead.phone ? formatPhone(lead.phone) : "";
     const source = sourceLabel(lead.source);
     const number = waNumber(lead.phone, lead.country);
     const canOpen = !!number;
+    const reserved = claimed || isOwnClaim(lead.id);
     const note = !lead.phone
       ? `Sem telefone na fonte (${source}). Procure o negócio no Instagram ou no mapa e registre o contato manualmente.`
       : !canOpen
@@ -1669,11 +2304,12 @@
         <div class="zap-chat"><div class="zap-bubble">${esc(message)}<time>Agora</time></div></div>
       </div>
       <p class="zap-note">${icon("info")}<span>${note}</span></p>
+      ${reserved ? `<p class="zap-claim">${icon("check")}<span>Reservado em <strong>Procurados</strong> para a sua conta. Outras pessoas não veem mais este lead na busca.</span></p>` : ""}
       <div class="zap-actions">
         <button class="btn btn-ghost" type="button" id="copyZap">${icon("copy")} Copiar mensagem</button>
         ${primary}
       </div>
-      ${lead.phone ? `<button class="text-btn zap-mark" type="button" id="markContacted">Marcar como contatado</button>` : ""}`;
+      ${lead.phone && !reserved ? `<button class="text-btn zap-mark" type="button" id="markContacted">Marcar como contatado</button>` : ""}`;
 
     openLayer($("#zapLayer"));
     $("#copyZap").addEventListener("click", async () => {
@@ -1701,7 +2337,7 @@
 
   /* ============ MODAIS ============ */
   function syncLock() {
-    const open = ["#drawer", "#zapLayer", "#howLayer", "#keyLayer"].some((sel) => {
+    const open = ["#drawer", "#zapLayer", "#howLayer", "#keyLayer", "#authLayer"].some((sel) => {
       const el = $(sel);
       return el && !el.hidden && el.classList.contains("is-open");
     });
@@ -1715,7 +2351,7 @@
     layer.classList.add("is-open");
     document.body.classList.add("is-locked");
     setTimeout(() => {
-      const closer = layer.querySelector("[data-close-zap], [data-close-how], [data-close-key]");
+      const closer = layer.querySelector("[data-close-zap], [data-close-how], [data-close-key], [data-close-auth]");
       if (closer) closer.focus({ preventScroll: true });
     }, 70);
   }
@@ -1891,22 +2527,21 @@
 
   /* ============ NAVEGAÇÃO ============ */
   function setView(view, { scroll = true, updateHash = true } = {}) {
-    if (view !== "saved") view = "search";
+    if (!["search", "saved", "claimed"].includes(view)) view = "search";
     state.view = view;
     $("#resultsView").hidden = view !== "search";
     $("#savedView").hidden = view !== "saved";
+    $("#claimedView").hidden = view !== "claimed";
     $$(".main-nav .nav-link[data-view]").forEach((btn) => {
       btn.classList.toggle("is-active", btn.dataset.view === view);
     });
     if (view === "saved") renderSaved();
+    if (view === "claimed") renderClaimed();
     if (updateHash) {
-      const hash = view === "saved" ? "#meus-leads" : "#buscar";
+      const hash = view === "saved" ? "#meus-leads" : view === "claimed" ? "#procurados" : "#buscar";
       if (location.hash !== hash) history.pushState(null, "", hash);
     }
-    if (scroll) {
-      const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-      window.scrollTo({ top: 0, behavior });
-    }
+    if (scroll) scrollToView(view);
   }
 
   /* ============ EVENTOS ============ */
@@ -2142,6 +2777,15 @@
     $("#keyLayer").addEventListener("click", (event) => {
       if (event.target === event.currentTarget) closeKey();
     });
+    $("#authLayer").addEventListener("click", (event) => {
+      if (event.target === event.currentTarget) closeAuth();
+    });
+    $("#authBtn").addEventListener("click", () => openAuth());
+    $("#claimedLoginBtn").addEventListener("click", () => openAuth());
+    $("#authBody").addEventListener("click", (event) => {
+      if (event.target.closest("#googleSignIn")) signInWithGoogle();
+      else if (event.target.closest("#authSignOut")) signOut();
+    });
     $("#connectGoogleBtn").addEventListener("click", openKey);
     $("#keyForm").addEventListener("submit", saveKey);
 
@@ -2152,6 +2796,7 @@
       const viewBtn = target.closest("[data-view]");
       if (viewBtn) {
         event.preventDefault();
+        if ($("#authLayer").classList.contains("is-open")) closeAuth();
         setView(viewBtn.dataset.view);
         return;
       }
@@ -2181,9 +2826,18 @@
         toggleSave(findLead(saveBtn.dataset.save));
         return;
       }
-      const zapBtn = target.closest("[data-zap]");
+      const zapBtn = target.closest("[data-zap], [data-claimed-zap]");
       if (zapBtn) {
-        openZapFor(zapBtn.dataset.zap);
+        openZapFor(zapBtn.dataset.zap || zapBtn.dataset.claimedZap);
+        return;
+      }
+      const releaseBtn = target.closest("[data-release-claim]");
+      if (releaseBtn) {
+        releaseClaim(releaseBtn.dataset.releaseClaim);
+        return;
+      }
+      if (target.closest("[data-close-auth]")) {
+        closeAuth();
         return;
       }
       const removeBtn = target.closest("[data-remove-saved]");
@@ -2196,18 +2850,22 @@
       const zapLayer = $("#zapLayer");
       const howLayer = $("#howLayer");
       const keyLayer = $("#keyLayer");
+      const authLayer = $("#authLayer");
       const drawer = $("#drawer");
       const zapOpen = zapLayer.classList.contains("is-open");
       const howOpen = howLayer.classList.contains("is-open");
       const keyOpen = keyLayer.classList.contains("is-open");
+      const authOpen = authLayer.classList.contains("is-open");
       const drawerOpen = drawer.classList.contains("is-open");
 
       if (event.key === "Escape") {
+        if (authOpen) { closeAuth(); return; }
         if (keyOpen) { closeKey(); return; }
         if (zapOpen) { closeZap(); return; }
         if (howOpen) { closeHow(); return; }
         if (drawerOpen) { closeDrawer(); return; }
       }
+      if (authOpen) { trapFocus(event, $(".auth-modal", authLayer)); return; }
       if (keyOpen) { trapFocus(event, $(".key-modal", keyLayer)); return; }
       if (zapOpen) { trapFocus(event, $(".zap-modal", zapLayer)); return; }
       if (howOpen) { trapFocus(event, $(".info-modal", howLayer)); return; }
@@ -2215,13 +2873,13 @@
     });
 
     window.addEventListener("hashchange", () => {
-      const target = location.hash === "#meus-leads" ? "saved" : "search";
-      if (target !== state.view) setView(target, { scroll: false, updateHash: false });
+      const target = viewFromHash();
+      if (target !== state.view) setView(target, { updateHash: false });
     });
 
     window.addEventListener("popstate", () => {
-      const target = location.hash === "#meus-leads" ? "saved" : "search";
-      if (target !== state.view) setView(target, { scroll: false, updateHash: false });
+      const target = viewFromHash();
+      if (target !== state.view) setView(target, { updateHash: false });
     });
   }
 

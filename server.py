@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Metier Leads Tracker — servidor de prospecção.
 
-Serve o app estático e expõe quatro rotas:
+Serve o app estático e expõe cinco rotas:
 
     GET  /api/health  → quais fontes estão disponíveis
+    GET  /api/config  → configuração pública do login (Supabase URL + anon key)
     GET  /api/cities  → sugestões de cidade enquanto o usuário digita
     GET  /api/search  → busca real (Google Places com chave; senão OpenStreetMap)
     POST /api/key     → salva a chave do Google no arquivo .env local
@@ -52,6 +53,71 @@ PUBLIC_MODE = env_flag("GARIMPA_PUBLIC")
 ALLOW_KEY_SAVE = env_flag("GARIMPA_ALLOW_KEY_SAVE", not PUBLIC_MODE)
 SEARCH_RATE_LIMIT = env_int("GARIMPA_SEARCH_LIMIT", 30)
 CITY_RATE_LIMIT = env_int("GARIMPA_CITY_LIMIT", 240)
+
+
+def supabase_config() -> dict:
+    """Configuração pública do Supabase (a anon key é feita para o navegador)."""
+    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    key = os.environ.get("SUPABASE_ANON_KEY", "").strip()
+    return {
+        "supabaseUrl": url,
+        "supabaseAnonKey": key if url else "",
+        "authConfigured": bool(url and key),
+    }
+
+
+_CLAIMS_CACHE: tuple[float, set[str]] = (0.0, set())
+_CLAIMS_LOCK = threading.Lock()
+_CLAIMS_WARNED = 0.0
+_CLAIMS_FAILED_AT = 0.0
+
+
+def claimed_lead_ids() -> set[str]:
+    """Lê os IDs já chamados direto do Supabase (view pública só com IDs).
+
+    O filtro no cliente esconde os leads na hora; este filtro no servidor
+    garante que uma chamada direta à API também não devolva leads reservados.
+    """
+    global _CLAIMS_CACHE, _CLAIMS_WARNED, _CLAIMS_FAILED_AT
+    config = supabase_config()
+    if not config["authConfigured"]:
+        return set()
+    now = time.time()
+    with _CLAIMS_LOCK:
+        cached_at, cached = _CLAIMS_CACHE
+        if now - cached_at < 5:
+            return set(cached)
+        # Supabase fora do ar não pode deixar toda busca 6 s mais lenta.
+        if now - _CLAIMS_FAILED_AT < 30:
+            return set(cached)
+    url = f"{config['supabaseUrl']}/rest/v1/claimed_lead_ids?select=lead_id"
+    request = urllib.request.Request(
+        url,
+        headers={
+            "apikey": config["supabaseAnonKey"],
+            "Authorization": f"Bearer {config['supabaseAnonKey']}",
+            "Accept": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=6) as response:
+            rows = json.loads(response.read().decode("utf-8"))
+        ids = {
+            clean_text(row.get("lead_id"))
+            for row in rows
+            if isinstance(row, dict)
+        }
+        ids.discard("")
+        with _CLAIMS_LOCK:
+            _CLAIMS_CACHE = (now, ids)
+        return ids
+    except Exception as error:  # noqa: BLE001 - a busca não pode falhar por causa do filtro
+        with _CLAIMS_LOCK:
+            _CLAIMS_FAILED_AT = now
+        if now - _CLAIMS_WARNED > 60:
+            _CLAIMS_WARNED = now
+            sys.stderr.write(f"  aviso: não foi possível ler os leads procurados: {error!r}\n")
+        return set(cached)
 
 PLACES_URL = "https://places.googleapis.com/v1/places:searchText"
 GOOGLE_FIELDS = ",".join(
@@ -1036,6 +1102,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(payload)
         except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
@@ -1056,9 +1123,15 @@ class Handler(SimpleHTTPRequestHandler):
                     "provider": "google" if key else "openstreetmap",
                     "public": PUBLIC_MODE,
                     "allowKeySave": ALLOW_KEY_SAVE,
+                    "authConfigured": supabase_config()["authConfigured"],
                     "attribution": "© OpenStreetMap contributors",
                 },
             )
+            return
+        if path == "/api/config":
+            # A anon key do Supabase é pública por design; a proteção real fica
+            # nas políticas de Row Level Security do banco.
+            self.send_json(200, supabase_config())
             return
         if path == "/api/search":
             if rate_limited(self, "search", SEARCH_RATE_LIMIT):
@@ -1216,6 +1289,15 @@ class Handler(SimpleHTTPRequestHandler):
                 },
             )
             return
+
+        claimed = claimed_lead_ids()
+        if claimed:
+            leads = payload.get("leads") or []
+            filtered = [lead for lead in leads if lead.get("id") not in claimed]
+            if len(filtered) != len(leads):
+                payload["leads"] = filtered
+                payload["claimedFiltered"] = len(leads) - len(filtered)
+
         self.send_json(200, payload)
 
 
