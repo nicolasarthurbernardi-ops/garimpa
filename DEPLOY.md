@@ -8,10 +8,20 @@ O caminho abaixo usa o **Render** com o plano gratuito e um keepalive do GitHub
 Actions para reduzir o tempo em que o serviço dorme. O link fica no ar 24h, mas
 o plano gratuito pode ter um cold start de até ~1 minuto após um período ocioso.
 
+## Status atual
+
+- Repositório: <https://github.com/nicolasarthurbernardi-ops/garimpa>
+- Link: <https://garimpa-prospeccao.onrender.com>
+- Blueprint: `garimpa`, com deploy automático a cada push.
+- Keepalive: ativo; a variável `GARIMPA_URL` já está cadastrada e o workflow foi
+  executado manualmente com sucesso.
+
+As instruções abaixo servem para recriar o deploy ou publicar em outra conta.
+
 ## 1. Repro no GitHub
 
-O repositório é público e não contém segredos (`.env` e `__pycache__` ficam de
-fora pelo `.gitignore`).
+O repositório já existe e é público. Ele não contém segredos (`.env` e
+`__pycache__` ficam de fora pelo `.gitignore`). Para recriar em outra conta:
 
 ```powershell
 git init
@@ -27,6 +37,8 @@ gh repo create garimpa-app --public --source=. --remote=origin --push
 ```
 
 ## 2. Criar o serviço no Render
+
+No deploy atual o Blueprint `garimpa` já foi aplicado. Para criar em outra conta:
 
 1. Entre em <https://dashboard.render.com/> com a conta do GitHub.
 2. Clique em **New +** → **Blueprint**.
@@ -51,7 +63,8 @@ build `pip install -r requirements.txt` e start
 
 O plano free do Render dorme após alguns minutos sem tráfego. O workflow
 `.github/workflows/keepalive.yml` consulta `/api/health` a cada 10 minutos.
-Depois de copiar a URL do Render, cadastre-a como variável do repositório:
+No deploy atual ele já está ativo, com a variável abaixo cadastrada. Para
+reconfigurar em outra conta, cadastre a URL como variável do repositório:
 
 ```powershell
 gh variable set GARIMPA_URL --body "https://garimpa-prospeccao.onrender.com"
@@ -59,7 +72,12 @@ gh variable set GARIMPA_URL --body "https://garimpa-prospeccao.onrender.com"
 
 Ou em **GitHub → Settings → Secrets and variables → Actions → Variables**.
 O workflow também pode ser executado manualmente em **Actions → Manter o
-Garimpa acordado → Run workflow**.
+Garimpa acordado → Run workflow**, ou pela linha de comando:
+
+```powershell
+gh workflow run keepalive.yml
+gh run list --workflow keepalive.yml --limit 1
+```
 
 Observações:
 

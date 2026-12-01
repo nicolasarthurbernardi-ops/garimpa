@@ -37,6 +37,18 @@ negócios sem site e prepara a abordagem no WhatsApp. Não há dados fictícios.
 - Layout responsivo, foco preso nos modais, Escape para fechar e atribuição
   “© OpenStreetMap contributors”.
 - `README.md`, `.env.example` e `.gitignore`.
+- Deploy público no Render com keepalive do GitHub Actions.
+
+## Deploy público
+
+- Repositório: https://github.com/nicolasarthurbernardi-ops/garimpa
+- Link: https://garimpa-prospeccao.onrender.com
+- Web Service Python no Render (plano free), blueprint `garimpa`, deploy
+  automático a cada push.
+- `GARIMPA_PUBLIC=1`: esconde “Conectar Google Places” e bloqueia `POST /api/key`.
+- Limites públicos: 30 buscas/min e 240 sugestões/min por IP.
+- Keepalive: `.github/workflows/keepalive.yml` consulta `/api/health` a cada
+  10 minutos; variável `GARIMPA_URL` configurada.
 
 ## Verificado
 
@@ -56,11 +68,20 @@ negócios sem site e prepara a abordagem no WhatsApp. Não há dados fictícios.
 - Requisições canceladas pelo navegador não geram mais traceback no servidor.
 - Busca real OSM em Lisboa e São Paulo (centenas de estabelecimentos).
 - `/api/health` sem chave: `google:false`, `osm:true`, fonte `openstreetmap`.
+- Link público: home 200, `/api/health` 200, `/api/cities` com 6 resultados para
+  São Paulo, `POST /api/key` 403 e nenhum erro no console.
+- Busca pública em Miami: 45 negócios sem site, 7 com WhatsApp e 3 só Instagram
+  em 3,7 s; prévia do WhatsApp, lead salvo e CSV conferidos.
+- Keepalive do GitHub Actions executado com sucesso (ping em 3 s).
 
 ## Pendências conhecidas
 
 - **Google Places não testado**: não há chave neste computador. O caminho de
   erro (chave inválida/sem faturamento) foi implementado, mas não executado.
+- A instância pública está sem chave do Google. Para habilitar, configure
+  `GOOGLE_MAPS_API_KEY` nas variáveis do Render e revise custo/abuso.
+- O Render free pode dormir se o GitHub atrasar o ping; o link continua válido,
+  mas a primeira visita pode ter cold start.
 - OSM não tem nota/avaliações; a cobertura de telefone e site é irregular.
 - Photon é um serviço público do Komoot: para uso intenso, hospede uma instância
   própria e revise a política de uso.
@@ -77,3 +98,4 @@ negócios sem site e prepara a abordagem no WhatsApp. Não há dados fictícios.
 2. Revisar os termos do Google e a LGPD antes de qualquer uso comercial.
 3. Avaliar paginação/limite maior no Overpass e um servidor próprio.
 4. Testar novamente em navegador após mudanças de UI e conferir responsividade.
+5. Opcional: configurar um domínio próprio no Render.

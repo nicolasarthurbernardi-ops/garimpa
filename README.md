@@ -4,6 +4,13 @@ Prospecção local com dados reais: escolha o que você vende, até 5 tipos de
 negócio e qualquer cidade do mundo. A Garimpa lista estabelecimentos, destaca
 quem não tem site e prepara a abordagem para o WhatsApp.
 
+## Link público
+
+O app está publicado em **https://garimpa-prospeccao.onrender.com** (Render,
+plano free). A versão pública usa OpenStreetMap e não permite conectar a chave do
+Google pela interface. O workflow `.github/workflows/keepalive.yml` consulta
+`/api/health` a cada 10 minutos para reduzir o tempo em que o serviço dorme.
+
 ## O que o app faz
 
 - Busca dados reais no **Google Places API (New)** quando há uma chave configurada.
@@ -50,6 +57,10 @@ por isso não é preciso um segundo processo.
 
 A chave é gravada em `garimpa/.env` como `GOOGLE_MAPS_API_KEY=...` e fica apenas
 neste computador. Ela não vai para o `localStorage` nem para o repositório.
+
+Na versão pública do Render, a chave não é configurada pelo app: defina
+`GOOGLE_MAPS_API_KEY` nas variáveis de ambiente do serviço. Todos os visitantes
+usariam a mesma chave; avalie custo e abuso antes de habilitar.
 
 Também é possível copiar `.env.example` para `.env` e preencher manualmente.
 Depois de alterar o arquivo, reinicie o servidor.
