@@ -1,4 +1,4 @@
-/* Garimpa — definições do produto. Nenhum dado de negócio é fictício:
+/* Metier Leads Tracker — definições do produto. Nenhum dado de negócio é fictício:
    os resultados vêm da Google Places API ou do OpenStreetMap. */
 const CATEGORIES = [
   { id: "salao", label: "Salão de beleza", singular: "salão de beleza", plural: "salões de beleza", value: "trabalhos, preços e agendamento" },

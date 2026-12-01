@@ -1,12 +1,14 @@
-# Estado do Garimpa
+# Estado do Metier Leads Tracker
 
 Atualizado em 01/12/2026.
 
 ## Visão
 
-App local de prospecção: o usuário escolhe o serviço que vende, de 1 a 5 tipos
-de negócio e qualquer cidade do mundo. A Garimpa consulta dados reais, lista
-negócios sem site e prepara a abordagem no WhatsApp. Não há dados fictícios.
+App de prospecção: o usuário escolhe o serviço que vende, de 1 a 5 tipos de
+negócio e qualquer cidade do mundo. O Metier Leads Tracker consulta dados reais,
+lista negócios sem site e prepara a abordagem no WhatsApp. Não há dados fictícios.
+A pasta e o repositório continuam com o nome antigo (`garimpa`) para preservar o
+link público e o deploy.
 
 ## Concluído
 
@@ -34,6 +36,18 @@ negócios sem site e prepara a abordagem no WhatsApp. Não há dados fictícios.
 - Filtros de WhatsApp, nota, oportunidade, Instagram e salvos; nota e ordenação
   por avaliações ficam ocultas quando a fonte é o OpenStreetMap.
 - Drawer de detalhe, prévia do WhatsApp, mensagens adaptadas ao serviço e cópia.
+- Rebranding visível para **Metier Leads Tracker** (título, cabeçalho, textos e
+  documentação); pasta, repositório, blueprint e URL mantidos.
+- Aba **Minha mensagem** no drawer:
+  - editor com atalhos `{nome}`, `{primeiro_nome}`, `{cidade}`, `{categoria}` e
+    `{servico}` inseridos no cursor;
+  - prévia preenchida com os dados do lead atual;
+  - salvamento automático em `localStorage` (`metier_custom_message_v1`) e botão
+    explícito **Salvar mensagem**;
+  - modelo inicial, limpeza e mensagem própria usada por padrão no WhatsApp da
+    lista e do detalhe; a aba **Gerada** continua disponível.
+- Corrigido o scroll do drawer: `#drawerContent`/`.drawer-inner` com altura
+  definida e `.drawer-body` com `min-height: 0`, mantendo o rodapé visível.
 - Layout responsivo, foco preso nos modais, Escape para fechar e atribuição
   “© OpenStreetMap contributors”.
 - `README.md`, `.env.example` e `.gitignore`.
@@ -73,6 +87,15 @@ negócios sem site e prepara a abordagem no WhatsApp. Não há dados fictícios.
 - Busca pública em Miami: 45 negócios sem site, 7 com WhatsApp e 3 só Instagram
   em 3,7 s; prévia do WhatsApp, lead salvo e CSV conferidos.
 - Keepalive do GitHub Actions executado com sucesso (ping em 3 s).
+- Navegador local (versão 20261201-14):
+  - título, marca e textos do Metier Leads Tracker conferidos;
+  - busca real em Miami com 206 negócios sem site e 39 com WhatsApp;
+  - aba Minha mensagem, atalhos, prévia, salvamento automático e botão de salvar
+    conferidos;
+  - mensagem própria persistiu após recarregar e apareceu preenchida em outro
+    lead e na prévia do WhatsApp;
+  - mensagem gerada, “Outra versão” e cópia continuaram funcionando;
+  - drawer com rolagem interna, rodapé visível e nenhum erro no console.
 
 ## Pendências conhecidas
 

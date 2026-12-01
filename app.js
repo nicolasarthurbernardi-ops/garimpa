@@ -1,4 +1,4 @@
-/* Garimpa — aplicação de prospecção com dados reais (Google Places ou OpenStreetMap). */
+/* Metier Leads Tracker — prospecção com dados reais (Google Places ou OpenStreetMap). */
 (() => {
   "use strict";
 
@@ -194,9 +194,18 @@
   /* ============ ESTADO ============ */
   const SAVED_KEY = "garimpa_saved_v2";
   const PREFS_KEY = "garimpa_prefs_v2";
+  const CUSTOM_MESSAGE_KEY = "metier_custom_message_v1";
   const DEFAULT_CITY = "São Paulo";
   const DEFAULT_CATEGORIES = ["salao", "petshop"];
   const MAX_CATEGORIES = 5;
+  const CUSTOM_MESSAGE_MODEL = "Oi, {primeiro_nome}! Tudo bem? Encontrei {nome} em {cidade} e queria conversar sobre {servico} para {categoria}. Posso te mostrar uma ideia?";
+  const MESSAGE_TOKENS = [
+    ["nome", "nome do negócio"],
+    ["primeiro_nome", "primeiro nome"],
+    ["cidade", "cidade"],
+    ["categoria", "tipo de negócio"],
+    ["servico", "seu serviço"],
+  ];
 
   function loadSaved() {
     const raw = loadJSON(SAVED_KEY, {});
@@ -232,6 +241,7 @@
   }
 
   const prefs = loadPrefs();
+  const initialCustomMessage = loadJSON(CUSTOM_MESSAGE_KEY, "");
   const state = {
     mode: "checking",
     serverReady: false,
@@ -254,6 +264,8 @@
     activeLead: null,
     drafts: {},
     pitchVariant: {},
+    customMessage: typeof initialCustomMessage === "string" ? initialCustomMessage : "",
+    messageMode: typeof initialCustomMessage === "string" && initialCustomMessage.trim() ? "custom" : "generated",
     loading: false,
     token: 0,
     baseCount: 0,
@@ -265,6 +277,7 @@
   };
 
   let prefsTimer = null;
+  let customMessageTimer = null;
   let lastFocus = null;
   let cityTimer = null;
   let cityAbort = null;
@@ -287,6 +300,37 @@
 
   function persistSaved() {
     saveJSON(SAVED_KEY, state.saved);
+  }
+
+  function persistCustomMessage({ immediate = false } = {}) {
+    clearTimeout(customMessageTimer);
+    const write = () => saveJSON(CUSTOM_MESSAGE_KEY, state.customMessage);
+    if (immediate) write();
+    else customMessageTimer = setTimeout(write, 350);
+  }
+
+  function hasCustomMessage() {
+    return state.customMessage.trim().length > 0;
+  }
+
+  function fillTemplate(template, lead) {
+    const cat = categoryOf(lead.category);
+    const offer = OFFER_MAP[state.offer] || OFFERS[0];
+    const values = {
+      nome: lead.name || "",
+      primeiro_nome: (lead.name || "").trim().split(/\s+/)[0] || "",
+      cidade: lead.city || state.city || "",
+      bairro: lead.neighborhood || "",
+      categoria: cat.plural,
+      servico: offer.short || offer.label,
+    };
+    return String(template || "")
+      .replace(/\{(\w+)\}/g, (match, key) => {
+        const slug = key.toLowerCase();
+        return Object.prototype.hasOwnProperty.call(values, slug) ? values[slug] : match;
+      })
+      .replace(/[ \t]{2,}/g, " ")
+      .trim();
   }
 
   /* ============ BUSCA ============ */
@@ -1187,7 +1231,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `garimpa-leads-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `metier-leads-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1299,6 +1343,8 @@
     const presence = presenceInfo(lead);
     const phone = lead.phone ? formatPhone(lead.phone) : "";
     const pitch = state.drafts[lead.id] || buildPitch(lead, state.offer, state.pitchVariant[lead.id] || 0);
+    const messageMode = state.messageMode === "custom" ? "custom" : "generated";
+    const customPreview = hasCustomMessage() ? fillTemplate(state.customMessage, lead) : "";
     const canOpen = !!waNumber(lead.phone, lead.country);
     const whatsTone = lead.whatsapp ? "ok" : lead.phone ? "neutral" : "warn";
     const whatsValue = lead.whatsapp ? "Provável" : lead.phone ? "Telefone" : "Não informado";
@@ -1350,16 +1396,37 @@
             </ul>
           </section>
 
-          <section class="drawer-block">
+          <section class="drawer-block message-block">
             <div class="drawer-block-head">
-              <h3>Mensagem pronta</h3>
-              <div style="display:flex;gap:12px">
-                <button class="link-mini" type="button" id="drawerCopy">Copiar</button>
-                <button class="link-mini" type="button" id="drawerRegen">Outra versão</button>
+              <h3>Mensagem</h3>
+              <div class="message-tabs" role="tablist" aria-label="Escolha o tipo de mensagem">
+                <button class="message-tab${messageMode === "generated" ? " is-active" : ""}" type="button" role="tab" aria-selected="${messageMode === "generated"}" data-message-tab="generated">Gerada</button>
+                <button class="message-tab${messageMode === "custom" ? " is-active" : ""}" type="button" role="tab" aria-selected="${messageMode === "custom"}" data-message-tab="custom">Minha mensagem</button>
               </div>
             </div>
-            <textarea class="pitch-box" id="drawerPitch" aria-label="Mensagem de abordagem">${esc(pitch)}</textarea>
-            <p class="pitch-hint">Editável. O texto usa o serviço escolhido e os sinais deste lead. Você revisa antes de enviar.</p>
+            <div class="message-pane" data-message-pane="generated"${messageMode === "custom" ? " hidden" : ""}>
+              <textarea class="pitch-box" id="drawerPitch" aria-label="Mensagem gerada para este lead">${esc(pitch)}</textarea>
+              <p class="pitch-hint">Gerada com o seu serviço e os sinais deste lead. Edite à vontade antes de enviar.</p>
+            </div>
+            <div class="message-pane" data-message-pane="custom"${messageMode === "custom" ? "" : " hidden"}>
+              <textarea class="pitch-box" id="drawerCustom" aria-label="Minha mensagem salva" placeholder="Escreva a sua mensagem. Use os atalhos abaixo para personalizar por lead.">${esc(state.customMessage)}</textarea>
+              <div class="token-row" id="customTokens" aria-label="Atalhos para personalizar a mensagem">
+                ${MESSAGE_TOKENS.map(([id, label]) => `<button class="token-chip" type="button" data-token="${id}" title="Inserir ${esc(label)}">{${id}}</button>`).join("")}
+              </div>
+              <p class="pitch-hint">Fica salva neste navegador e é usada em todos os leads. Os atalhos são trocados pelos dados de cada negócio.</p>
+              <div class="custom-preview">
+                <span class="mono">PRÉVIA NESTE LEAD</span>
+                <p id="customPreviewText"${customPreview ? "" : ' class="is-empty"'}>${esc(customPreview || "Escreva sua mensagem para ver a prévia com os dados deste lead.")}</p>
+              </div>
+            </div>
+            <div class="message-foot">
+              <button class="link-mini" type="button" id="drawerCopy">Copiar</button>
+              <button class="link-mini" type="button" id="drawerRegen"${messageMode === "custom" ? " hidden" : ""}>Outra versão</button>
+              <span class="message-foot-spacer"></span>
+              <button class="link-mini" type="button" id="customModel"${messageMode === "custom" ? "" : " hidden"}>Usar modelo</button>
+              <button class="link-mini" type="button" id="customClear"${messageMode === "custom" ? "" : " hidden"}>Limpar</button>
+              <button class="link-mini link-mini-accent" type="button" id="customSave"${messageMode === "custom" ? "" : " hidden"}>Salvar mensagem</button>
+            </div>
           </section>
 
           <section class="drawer-block">
@@ -1389,11 +1456,16 @@
     $("#drawerClose").addEventListener("click", () => closeDrawer());
     $("#drawerSave").addEventListener("click", () => toggleSave(lead));
     $("#drawerZap").addEventListener("click", () => {
-      const message = $("#drawerPitch").value.trim() || pitch;
+      const message = currentDrawerMessage(lead);
+      if (state.messageMode === "custom" && !message) {
+        toast("Escreva sua mensagem ou use o modelo antes de chamar no Zap.", { tone: "warn" });
+        $("#drawerCustom").focus({ preventScroll: true });
+        return;
+      }
       openZap(lead, message);
     });
     $("#drawerCopy").addEventListener("click", async () => {
-      const ok = await copyText($("#drawerPitch").value);
+      const ok = await copyText(currentDrawerMessage(lead));
       toast(ok ? "Mensagem copiada. É só colar no WhatsApp." : "Não foi possível copiar automaticamente.", { tone: ok ? "ok" : "warn" });
     });
     $("#drawerRegen").addEventListener("click", () => {
@@ -1406,6 +1478,43 @@
     });
     $("#drawerPitch").addEventListener("input", (e) => {
       state.drafts[lead.id] = e.target.value;
+    });
+    $$(".message-tab").forEach((tab) => {
+      tab.addEventListener("click", () => setMessageMode(tab.dataset.messageTab));
+    });
+    $("#drawerCustom").addEventListener("input", (e) => {
+      state.customMessage = e.target.value;
+      persistCustomMessage();
+      updateCustomPreview(lead);
+    });
+    $("#customTokens").addEventListener("click", (event) => {
+      const chip = event.target.closest("[data-token]");
+      if (!chip) return;
+      insertMessageToken(chip.dataset.token);
+    });
+    $("#customModel").addEventListener("click", () => {
+      const area = $("#drawerCustom");
+      if (area.value.trim() && !window.confirm("Substituir a mensagem atual pelo modelo?")) return;
+      area.value = CUSTOM_MESSAGE_MODEL;
+      state.customMessage = area.value;
+      persistCustomMessage({ immediate: true });
+      updateCustomPreview(lead);
+      area.focus({ preventScroll: true });
+      toast("Modelo inserido. Edite com o seu jeito de falar.");
+    });
+    $("#customClear").addEventListener("click", () => {
+      const area = $("#drawerCustom");
+      if (area.value.trim() && !window.confirm("Limpar a sua mensagem salva?")) return;
+      area.value = "";
+      state.customMessage = "";
+      persistCustomMessage({ immediate: true });
+      updateCustomPreview(lead);
+      area.focus({ preventScroll: true });
+      toast("Mensagem limpa. A mensagem gerada continua disponível na outra aba.");
+    });
+    $("#customSave").addEventListener("click", () => {
+      persistCustomMessage({ immediate: true });
+      toast("Mensagem salva. Ela será usada nos próximos leads.", { duration: 6000 });
     });
     $("#drawerStatus").addEventListener("change", (e) => {
       const next = e.target.value;
@@ -1426,6 +1535,61 @@
       }
       setSavedNote(lead.id, note);
     });
+  }
+
+  function currentDrawerMessage(lead) {
+    if (state.messageMode === "custom") {
+      const area = $("#drawerCustom");
+      return fillTemplate(area ? area.value : state.customMessage, lead);
+    }
+    const area = $("#drawerPitch");
+    const text = area ? area.value.trim() : "";
+    return text || buildPitch(lead, state.offer, state.pitchVariant[lead.id] || 0);
+  }
+
+  function updateCustomPreview(lead) {
+    if (!lead) return;
+    const area = $("#drawerCustom");
+    const raw = area ? area.value : state.customMessage;
+    const preview = raw.trim() ? fillTemplate(raw, lead) : "";
+    const el = $("#customPreviewText");
+    if (!el) return;
+    el.textContent = preview || "Escreva sua mensagem para ver a prévia com os dados deste lead.";
+    el.classList.toggle("is-empty", !preview);
+  }
+
+  function setMessageMode(mode) {
+    state.messageMode = mode === "custom" ? "custom" : "generated";
+    $$(".message-tab").forEach((tab) => {
+      const active = tab.dataset.messageTab === state.messageMode;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    $$("[data-message-pane]").forEach((pane) => {
+      pane.hidden = pane.dataset.messagePane !== state.messageMode;
+    });
+    ["drawerRegen", "customModel", "customClear", "customSave"].forEach((id) => {
+      const el = $(`#${id}`);
+      if (!el) return;
+      el.hidden = id === "drawerRegen"
+        ? state.messageMode !== "generated"
+        : state.messageMode !== "custom";
+    });
+    if (state.activeLead) updateCustomPreview(state.activeLead);
+  }
+
+  function insertMessageToken(token) {
+    const area = $("#drawerCustom");
+    if (!area) return;
+    const start = typeof area.selectionStart === "number" ? area.selectionStart : area.value.length;
+    const end = typeof area.selectionEnd === "number" ? area.selectionEnd : area.value.length;
+    const snippet = `{${token}}`;
+    area.value = area.value.slice(0, start) + snippet + area.value.slice(end);
+    area.focus({ preventScroll: true });
+    area.selectionStart = area.selectionEnd = start + snippet.length;
+    state.customMessage = area.value;
+    persistCustomMessage();
+    updateCustomPreview(state.activeLead);
   }
 
   function openDrawer() {
@@ -1451,6 +1615,7 @@
     drawer.classList.remove("is-open");
     scrim.classList.remove("is-open");
     syncLock();
+    if (customMessageTimer) persistCustomMessage({ immediate: true });
     state.activeLead = null;
     setTimeout(() => {
       if (!drawer.classList.contains("is-open")) drawer.hidden = true;
@@ -1465,7 +1630,8 @@
   function openZapFor(id) {
     const lead = findLead(id);
     if (!lead) return;
-    const message = state.drafts[lead.id] || buildPitch(lead, state.offer, state.pitchVariant[lead.id] || 0);
+    const custom = hasCustomMessage() ? fillTemplate(state.customMessage, lead) : "";
+    const message = custom || state.drafts[lead.id] || buildPitch(lead, state.offer, state.pitchVariant[lead.id] || 0);
     openZap(lead, message);
   }
 

@@ -1,8 +1,8 @@
-# Garimpa
+# Metier Leads Tracker
 
 Prospecção local com dados reais: escolha o que você vende, até 5 tipos de
-negócio e qualquer cidade do mundo. A Garimpa lista estabelecimentos, destaca
-quem não tem site e prepara a abordagem para o WhatsApp.
+negócio e qualquer cidade do mundo. O Metier Leads Tracker lista estabelecimentos,
+destaca quem não tem site e prepara a abordagem para o WhatsApp.
 
 ## Link público
 
@@ -22,9 +22,24 @@ Google pela interface. O workflow `.github/workflows/keepalive.yml` consulta
   fonte oferece nota).
 - Salva leads e anotações no navegador, acompanha status e exporta CSV.
 - Monta uma mensagem de abordagem adaptada ao serviço escolhido.
+- Permite escrever a **sua própria mensagem**, com atalhos como `{nome}`,
+  `{primeiro_nome}`, `{cidade}`, `{categoria}` e `{servico}`, e salvá-la para usar
+  em todos os leads. A mensagem gerada continua disponível na outra aba.
 
 Não existe modo demonstrativo nem lista fictícia: se a fonte falhar, o app mostra
 o erro em vez de inventar resultados.
+
+## Mensagem própria
+
+1. Abra um lead e escolha a aba **Minha mensagem**.
+2. Escreva o texto ou clique em **Usar modelo** para começar.
+3. Use os atalhos `{nome}`, `{primeiro_nome}`, `{cidade}`, `{categoria}` e
+   `{servico}` para personalizar automaticamente em cada lead.
+4. Clique em **Salvar mensagem**. O texto fica no navegador e passa a ser usado
+   por padrão no botão de WhatsApp da lista e do detalhe.
+
+A aba **Gerada** continua disponível para a mensagem automática baseada no serviço
+escolhido e nos sinais do lead.
 
 ## Requisitos
 
@@ -102,9 +117,10 @@ Parâmetros de `/api/search`:
 - **Sugestões de cidade**: usam o Photon (Komoot), alimentado pelo OpenStreetMap,
   e são dados reais. O texto digitado é enviado ao serviço público; a consulta
   começa com 2 caracteres, espera 350 ms e fica em cache local por 24 h.
-- **Dados salvos**: leads, anotações e preferências ficam no `localStorage`
-  deste navegador (`garimpa_saved_v2` e `garimpa_prefs_v2`). Não há login nem
-  sincronização entre dispositivos.
+- **Dados salvos**: leads, anotações, preferências e a sua mensagem ficam no
+  `localStorage` deste navegador (`garimpa_saved_v2`, `garimpa_prefs_v2` e
+  `metier_custom_message_v1`). Não há login nem sincronização entre dispositivos.
+  As chaves antigas foram mantidas para não perder a lista já salva.
 - **Atribuição OSM**: resultados do OpenStreetMap usam dados de
   [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
@@ -120,12 +136,13 @@ Antes de usar comercialmente, revise:
   públicos do Overpass. Para volume, use um servidor Overpass próprio ou
   extratos `.osm.pbf`, e hospede sua instância do Photon.
 
-Este projeto é uma ferramenta local de prospecção, não um serviço hospedado.
+A versão pública está no Render (plano free); para uso comercial com volume,
+hospede o servidor e as fontes de dados em infraestrutura própria.
 
 ## Estrutura
 
 ```
-garimpa/
+garimpa/          (pasta e repositório mantidos por compatibilidade)
   index.html      interface
   styles.css      estilos
   app.js          busca, filtros, leads, CSV e mensagens

@@ -1,4 +1,4 @@
-# Publicar o Garimpa 24h (Render + GitHub)
+# Publicar o Metier Leads Tracker 24h (Render + GitHub)
 
 O app precisa do `server.py` porque ele esconde a chave do Google e faz as
 consultas ao OpenStreetMap/Photon. Por isso o deploy é um **Web Service Python**,
@@ -12,6 +12,8 @@ o plano gratuito pode ter um cold start de até ~1 minuto após um período ocio
 
 - Repositório: <https://github.com/nicolasarthurbernardi-ops/garimpa>
 - Link: <https://garimpa-prospeccao.onrender.com>
+- Nome exibido: **Metier Leads Tracker**. Repositório, blueprint e URL mantêm
+  `garimpa` para não quebrar o deploy nem o link público.
 - Blueprint: `garimpa`, com deploy automático a cada push.
 - Keepalive: ativo; a variável `GARIMPA_URL` já está cadastrada e o workflow foi
   executado manualmente com sucesso.
@@ -26,7 +28,7 @@ O repositório já existe e é público. Ele não contém segredos (`.env` e
 ```powershell
 git init
 git add .
-git commit -m "Garimpa com busca real e autocomplete de cidades"
+git commit -m "Metier Leads Tracker com busca real e autocomplete de cidades"
 gh repo create garimpa --public --source=. --remote=origin --push
 ```
 
@@ -72,7 +74,7 @@ gh variable set GARIMPA_URL --body "https://garimpa-prospeccao.onrender.com"
 
 Ou em **GitHub → Settings → Secrets and variables → Actions → Variables**.
 O workflow também pode ser executado manualmente em **Actions → Manter o
-Garimpa acordado → Run workflow**, ou pela linha de comando:
+Metier acordado → Run workflow**, ou pela linha de comando:
 
 ```powershell
 gh workflow run keepalive.yml
@@ -105,7 +107,7 @@ poderia trocar a chave usada pelo servidor.
 
 ```powershell
 git add .
-git commit -m "Ajuste no Garimpa"
+git commit -m "Ajuste no Metier Leads Tracker"
 git push
 ```
 

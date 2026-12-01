@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Garimpa — servidor local de prospecção.
+"""Metier Leads Tracker — servidor de prospecção.
 
 Serve o app estático e expõe quatro rotas:
 
@@ -133,7 +133,7 @@ def overpass_endpoints(country_code: str = "") -> list[str]:
         region_order = ["eu", "na", "sa", "ca", "as", "af", "oc"]
     endpoints = [OVP_BASE + OVP_REGION_PATHS[key] for key in region_order]
     return endpoints + GLOBAL_OVERPASS_ENDPOINTS
-USER_AGENT = "GarimpaLocal/1.0 (aplicativo local de prospeccao; uso pessoal)"
+USER_AGENT = "MetierLeadsTracker/1.0 (aplicativo de prospeccao; uso pessoal)"
 
 GOOGLE_TERMS = {
     "salao": "salão de beleza",
@@ -1231,7 +1231,7 @@ def main() -> None:
     server = ThreadingHTTPServer((host, port), Handler)
     mode = "Google Places (dados reais)" if api_key() else "OpenStreetMap (dados reais, sem chave)"
     print("")
-    print(f"  Garimpa rodando em http://{host}:{port}/")
+    print(f"  Metier Leads Tracker rodando em http://{host}:{port}/")
     print(f"  Fonte: {mode}")
     if not api_key():
         print("  Para usar o Google Places, clique em “Conectar Google Places” no app")
