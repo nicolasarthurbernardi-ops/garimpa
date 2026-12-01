@@ -77,6 +77,9 @@ link público e o deploy.
 
 - Repositório: https://github.com/nicolasarthurbernardi-ops/garimpa
 - Link: https://garimpa-prospeccao.onrender.com
+- Último commit: `1034e23` (login Google + Procurados). O Render ainda não
+  aplicou este commit: a versão pública respondida era `20261201-9`, com o título
+  antigo. É preciso **Manual Sync / Deploy latest commit** no painel do Render.
 - Web Service Python no Render (plano free), blueprint `garimpa`, deploy
   automático a cada push.
 - `GARIMPA_PUBLIC=1`: esconde “Conectar Google Places” e bloqueia `POST /api/key`.
