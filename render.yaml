@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: garimpa-prospeccao
+    runtime: python
+    plan: free
+    region: virginia
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py --host 0.0.0.0
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.6"
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: GARIMPA_PUBLIC
+        value: "1"
+      - key: GARIMPA_SEARCH_LIMIT
+        value: "30"
+      - key: GARIMPA_CITY_LIMIT
+        value: "240"

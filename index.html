@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Garimpa — encontre negócios sem site e chegue no WhatsApp</title>
+  <meta name="description" content="Escolha o que você vende, os tipos de comércio e qualquer cidade do mundo. A Garimpa consulta dados reais, mostra negócios sem site e prepara a abordagem no WhatsApp.">
+  <meta name="theme-color" content="#0A0C0B">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;450;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=20261201-9">
+</head>
+<body>
+  <a class="skip-link" href="#main">Pular para o conteúdo</a>
+
+  <header class="site-header" id="siteHeader">
+    <div class="shell header-inner">
+      <a class="brand" href="#buscar" aria-label="Garimpa, página inicial">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z"/>
+            <circle cx="12" cy="10" r="2.4"/>
+          </svg>
+        </span>
+        <span class="brand-word">garimpa</span>
+      </a>
+
+      <nav class="main-nav" aria-label="Navegação principal">
+        <button class="nav-link is-active" type="button" data-view="search">Buscar</button>
+        <button class="nav-link" type="button" data-view="saved">
+          Meus leads <span class="nav-count" id="savedCount" hidden>0</span>
+        </button>
+        <button class="nav-link" type="button" data-open-how>Como funciona</button>
+      </nav>
+
+      <div class="header-actions">
+        <button class="mode-pill" type="button" id="modePill" data-open-how title="Sobre a origem dos dados">
+          <span class="mode-dot" aria-hidden="true"></span>
+          <span id="modeLabel">Conectando...</span>
+        </button>
+        <button class="icon-btn header-help" type="button" data-open-how aria-label="Como funciona">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .9-1 1.6v.3"/><path d="M12 17h.01"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- HERO + BUSCA -->
+    <section class="hero" id="buscar">
+      <div class="hero-grid-bg" aria-hidden="true"></div>
+      <div class="shell hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Prospecção local, sem planilha</p>
+          <h1>Encontre negócios <em>sem site</em>.<br>Chegue no <span class="hl">WhatsApp</span>.</h1>
+          <p class="lede">Escolha o que você vende, os tipos de comércio e qualquer cidade do mundo. A Garimpa consulta dados reais, monta a lista, mostra quem ainda não tem site e deixa a primeira mensagem pronta.</p>
+          <div class="hero-tags" aria-label="Ideal para">
+            <span>quem vende sites</span>
+            <span>social media</span>
+            <span>tráfego pago</span>
+            <span>sistemas</span>
+          </div>
+        </div>
+
+        <div class="radar-wrap" aria-hidden="true">
+          <div class="radar">
+            <div class="radar-ring r1"></div>
+            <div class="radar-ring r2"></div>
+            <div class="radar-ring r3"></div>
+            <div class="radar-cross x"></div>
+            <div class="radar-cross y"></div>
+            <div class="radar-sweep"></div>
+            <span class="radar-dot d1"></span>
+            <span class="radar-dot d2"></span>
+            <span class="radar-dot d3"></span>
+            <span class="radar-dot d4"></span>
+            <div class="radar-card">
+              <span class="mono">EXEMPLO DE LEAD</span>
+              <strong>Pet shop do bairro</strong>
+              <span class="radar-card-meta"><span class="mini-badge warn">sem site</span> <span class="mini-badge zap">WhatsApp</span></span>
+            </div>
+            <span class="radar-caption mono">BUSCA GLOBAL · QUALQUER CIDADE</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="shell">
+        <div class="console" id="searchConsole">
+          <div class="console-head">
+            <div>
+              <span class="mono">NOVA BUSCA</span>
+              <h2>Monte seu garimpo</h2>
+            </div>
+            <span class="console-time mono">3 passos · dados reais</span>
+          </div>
+
+          <div class="step">
+            <div class="step-head">
+              <span class="step-num">01</span>
+              <div>
+                <h3>O que você vende?</h3>
+                <p>A mensagem de abordagem se adapta ao seu serviço.</p>
+              </div>
+            </div>
+            <div class="offer-grid" id="offerGrid" role="radiogroup" aria-label="O que você vende"></div>
+          </div>
+
+          <div class="step">
+            <div class="step-head">
+              <span class="step-num">02</span>
+              <div>
+                <h3>Quais negócios buscar?</h3>
+                <p>Selecione de 1 a 5 tipos. Cada tipo vira uma consulta à fonte de dados.</p>
+              </div>
+              <button class="step-note" type="button" id="categoryNote" disabled>escolha de 1 a 5</button>
+            </div>
+            <div class="category-grid" id="categoryGrid"></div>
+          </div>
+
+          <div class="step step-location">
+            <div class="step-head">
+              <span class="step-num">03</span>
+              <div>
+                <h3>Onde garimpar?</h3>
+                <p>Qualquer cidade do mundo. Bairro é opcional.</p>
+              </div>
+            </div>
+            <div class="location-row">
+              <div class="field city-field">
+                <label class="field-label" for="cityInput">Cidade e país</label>
+                <span class="input-shell">
+                  <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z"/><circle cx="12" cy="10" r="2.2"/></svg>
+                  <input id="cityInput" type="text" value="São Paulo" placeholder="Ex.: Lisboa, Portugal" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="citySuggest" aria-haspopup="listbox" aria-describedby="cityHint" aria-label="Cidade e país">
+                </span>
+                <span class="field-hint" id="cityHint">Digite e escolha uma sugestão · qualquer cidade do mundo</span>
+              </div>
+              <label class="field">
+                <span class="field-label">Bairro <span class="optional">opcional</span></span>
+                <span class="input-shell">
+                  <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                  <input id="neighborhoodInput" type="text" list="neighborhoodList" placeholder="Ex.: Pinheiros" autocomplete="off" spellcheck="false" aria-label="Bairro (opcional)">
+                </span>
+                <datalist id="neighborhoodList"></datalist>
+                <span class="field-hint">Deixe em branco para toda a cidade</span>
+              </label>
+              <div class="site-only">
+                <button class="toggle" id="siteOnlyToggle" type="button" role="switch" aria-checked="true" aria-label="Só negócios sem site">
+                  <span class="toggle-knob"></span>
+                </button>
+                <div>
+                  <strong>Só negócios sem site</strong>
+                  <span>Priorize quem tem a maior lacuna.</span>
+                </div>
+              </div>
+              <button class="btn btn-primary btn-search" id="searchBtn" type="button">
+                <span class="btn-search-label">Buscar dados reais</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="source-strip">
+            <span class="source-dot is-checking" id="sourceDot" aria-hidden="true"></span>
+            <span class="source-text" id="sourceText" aria-live="polite">Verificando as fontes de dados...</span>
+            <button class="text-btn source-connect" type="button" id="connectGoogleBtn">Conectar Google Places</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESULTADOS -->
+    <section class="results-section" id="resultsView" aria-labelledby="resultsTitle">
+      <div class="shell">
+        <div class="results-head">
+          <div class="results-heading">
+            <p class="mono section-kicker">Resultados <span class="source-badge" id="sourceBadge">verificando</span></p>
+            <h2 id="resultsTitle">Busque negócios reais <span>em qualquer cidade do mundo</span></h2>
+            <p id="resultsSub">Fonte: Google Places ou OpenStreetMap. Escolha o recorte e faça a primeira busca.</p>
+          </div>
+          <div class="results-tools">
+            <label class="mini-search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input id="resultSearch" type="search" placeholder="Filtrar por nome, bairro ou endereço" aria-label="Filtrar resultados por nome, bairro ou endereço">
+            </label>
+            <label class="select-shell">
+              <span class="sr-only">Ordenar por</span>
+              <select id="sortSelect">
+                <option value="opportunity">Maior potencial</option>
+                <option value="rating">Melhor nota</option>
+                <option value="reviews">Mais avaliações</option>
+                <option value="name">Nome A–Z</option>
+              </select>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+            </label>
+          </div>
+        </div>
+
+        <div class="filter-row" id="filterRow" role="group" aria-label="Filtros de resultados">
+          <button class="filter-chip" type="button" data-filter="whatsapp">Com WhatsApp</button>
+          <button class="filter-chip" type="button" data-filter="rating">Nota 4,5+</button>
+          <button class="filter-chip" type="button" data-filter="high">Alta oportunidade</button>
+          <button class="filter-chip" type="button" data-filter="instagram">Só Instagram</button>
+          <button class="filter-chip" type="button" data-filter="saved">Salvos</button>
+          <span class="filter-spacer"></span>
+          <button class="text-btn" type="button" id="clearFilters" hidden>Limpar filtros</button>
+        </div>
+
+        <div class="results-status" id="resultsStatus" aria-live="polite"></div>
+
+        <div class="results-grid" id="resultsGrid"></div>
+
+        <div class="empty-state" id="resultsEmpty" hidden>
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6"/></svg>
+          </div>
+          <h3>Comece seu garimpo</h3>
+          <p id="emptyText">Escolha o que você vende, de 1 a 5 tipos de negócio e a cidade. Vamos consultar dados reais e mostrar quem ainda não tem site.</p>
+          <div class="empty-actions">
+            <button class="btn btn-primary" type="button" id="emptyReset" hidden>Limpar filtros</button>
+            <button class="btn btn-ghost" type="button" id="emptyWiden" hidden>Remover bairro</button>
+          </div>
+          <p class="empty-note" id="emptyNote" hidden></p>
+        </div>
+
+        <div class="load-more-wrap" id="loadMoreWrap" hidden>
+          <button class="btn btn-ghost" type="button" id="loadMore">Mostrar mais negócios</button>
+          <span class="mono" id="showingCount"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- MEUS LEADS -->
+    <section class="saved-section" id="savedView" hidden aria-labelledby="savedTitle">
+      <div class="shell">
+        <div class="saved-head">
+          <div>
+            <p class="mono section-kicker">Sua lista de trabalho</p>
+            <h2 id="savedTitle">Meus leads</h2>
+            <p>Salve os contatos reais, acompanhe o status e exporte sua lista quando quiser.</p>
+          </div>
+          <div class="saved-head-actions">
+            <button class="btn btn-ghost" type="button" id="exportBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+              <span id="exportLabel">Exportar CSV</span>
+            </button>
+            <button class="btn btn-primary" type="button" data-view="search">Nova busca</button>
+          </div>
+        </div>
+
+        <div class="saved-stats" id="savedStats"></div>
+
+        <div class="status-tabs" id="statusTabs" role="tablist" aria-label="Filtrar por status"></div>
+
+        <div class="saved-grid" id="savedGrid"></div>
+
+        <div class="empty-state" id="savedEmpty" hidden>
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"/></svg>
+          </div>
+          <h3>Seu caderno está em branco</h3>
+          <p>Busque negócios reais e toque no marcador para montar sua lista de prospecção.</p>
+          <button class="btn btn-primary" type="button" data-view="search">Fazer minha primeira busca</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMO FUNCIONA -->
+    <section class="how-section" aria-labelledby="howTitle">
+      <div class="shell">
+        <div class="how-head">
+          <p class="mono section-kicker">Do garimpo ao fechamento</p>
+          <h2 id="howTitle">Menos planilha. Mais conversa.</h2>
+        </div>
+        <div class="how-grid">
+          <article class="how-card">
+            <span class="mono">01</span>
+            <h3>Diga o que você vende</h3>
+            <p>Site, social media, tráfego, sistema ou identidade visual. A Garimpa usa isso para montar a abordagem certa.</p>
+          </article>
+          <article class="how-card">
+            <span class="mono">02</span>
+            <h3>Filtre quem tem lacuna</h3>
+            <p>Escolha de 1 a 5 tipos de comércio e qualquer cidade. Veja endereço, telefone, presença digital, nota e avaliações quando a fonte oferece esses dados.</p>
+          </article>
+          <article class="how-card">
+            <span class="mono">03</span>
+            <h3>Abra o WhatsApp com a mensagem pronta</h3>
+            <p>Revise o texto, copie ou abra a conversa. Depois, acompanhe status e anotações em Meus leads.</p>
+          </article>
+        </div>
+        <div class="how-note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
+          <p><strong>Transparência:</strong> os resultados vêm da Google Places API ou do OpenStreetMap — nunca de uma lista fictícia. A fonte usada aparece acima dos resultados. Confirme telefone e WhatsApp antes de abordar.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <div class="footer-brand">
+        <span class="brand-mark small" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z"/><circle cx="12" cy="10" r="2.4"/></svg>
+        </span>
+        <div>
+          <strong>garimpa</strong>
+          <p>Prospecção local para quem vende presença digital.</p>
+        </div>
+      </div>
+      <p class="footer-note">Dados reais de Google Places e <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> · <button class="text-btn" type="button" data-open-how>entenda os dados</button></p>
+    </div>
+  </footer>
+
+  <!-- DRAWER DE DETALHE -->
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" hidden>
+    <div id="drawerContent"></div>
+  </aside>
+
+  <!-- MODAL: PRÉVIA DO WHATSAPP -->
+  <div class="modal-layer" id="zapLayer" hidden>
+    <div class="modal zap-modal" role="dialog" aria-modal="true" aria-labelledby="zapTitle">
+      <header class="modal-head">
+        <div>
+          <p class="mono">Prévia do WhatsApp</p>
+          <h2 id="zapTitle">Mensagem pronta</h2>
+        </div>
+        <button class="icon-btn" type="button" data-close-zap aria-label="Fechar prévia">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div id="zapContent"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONECTAR GOOGLE PLACES -->
+  <div class="modal-layer" id="keyLayer" hidden>
+    <div class="modal key-modal" role="dialog" aria-modal="true" aria-labelledby="keyTitle">
+      <header class="modal-head">
+        <div>
+          <p class="mono">Fonte de dados</p>
+          <h2 id="keyTitle">Conectar Google Places</h2>
+        </div>
+        <button class="icon-btn" type="button" data-close-key aria-label="Fechar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <form class="key-body" id="keyForm">
+        <p class="key-intro">A chave fica salva apenas no arquivo <code>.env</code> deste computador e é usada pelo servidor local. Ela não é gravada no navegador.</p>
+        <label class="field">
+          <span class="field-label">Chave da API</span>
+          <span class="input-shell">
+            <input id="keyInput" type="password" autocomplete="off" spellcheck="false" placeholder="AIza..." aria-describedby="keyHelp">
+          </span>
+        </label>
+        <p class="key-help" id="keyHelp">No Google Cloud, ative a <strong>Places API (New)</strong> e mantenha o faturamento configurado. A chave precisa ter permissão para usar essa API.</p>
+        <p class="form-error" id="keyError" role="alert" hidden></p>
+        <div class="key-actions">
+          <button class="btn btn-ghost" type="button" data-close-key>Cancelar</button>
+          <button class="btn btn-primary" type="submit" id="keySave">Salvar chave</button>
+        </div>
+        <p class="key-foot">Sem chave, a busca continua funcionando com o OpenStreetMap, também com dados reais e abertos.</p>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: COMO FUNCIONA / DADOS -->
+  <div class="modal-layer" id="howLayer" hidden>
+    <div class="modal info-modal" role="dialog" aria-modal="true" aria-labelledby="howModalTitle">
+      <header class="modal-head">
+        <div>
+          <p class="mono">Sobre o Garimpa</p>
+          <h2 id="howModalTitle">Como os dados reais funcionam</h2>
+        </div>
+        <button class="icon-btn" type="button" data-close-how aria-label="Fechar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="info-body">
+        <div class="info-item">
+          <span class="mono">GOOGLE PLACES</span>
+          <p>Com a chave configurada, cada busca consulta até 5 tipos de negócio na cidade informada. O Google fornece nome, endereço, telefone internacional, site, nota e avaliações. O uso da API é cobrado pelo Google e exige faturamento ativo.</p>
+        </div>
+        <div class="info-item">
+          <span class="mono">OPENSTREETMAP</span>
+          <p>Sem chave, a busca usa o Nominatim para localizar a cidade e o Overpass para listar estabelecimentos. São dados reais e abertos, mas a cobertura varia: muitos lugares não têm telefone, site, nota ou avaliações. Atribuição: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>.</p>
+        </div>
+        <div class="info-item">
+          <span class="mono">WHATSAPP</span>
+          <p>Nem todo telefone tem WhatsApp. O app destaca celulares como prováveis e monta o link <code>wa.me</code> apenas quando há um número com DDI. Confirme sempre antes de enviar.</p>
+        </div>
+        <div class="info-item">
+          <span class="mono">PRIVACIDADE</span>
+          <p>Meus leads e as anotações ficam no <code>localStorage</code> deste navegador. A chave do Google fica no arquivo <code>.env</code> local. Não há login, envio automático de mensagens ou servidor de dados pessoais nesta versão.</p>
+        </div>
+        <div class="info-item">
+          <span class="mono">LIMITES</span>
+          <p>Os dados podem estar incompletos ou desatualizados. O uso do Google Places segue os termos do Google; a exportação e o armazenamento de dados de lugares devem ser avaliados para produção e para a LGPD.</p>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <p class="modal-foot-note">Para produção, revise os termos de cada fonte, a LGPD e as regras do WhatsApp antes de armazenar, exportar ou contatar os leads.</p>
+        <button class="btn btn-primary" type="button" data-close-how>Entendi</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="city-suggest" id="citySuggest" role="listbox" aria-label="Sugestões de cidade" hidden></div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+
+  <script src="data.js?v=20261201-9"></script>
+  <script src="app.js?v=20261201-9"></script>
+</body>
+</html>

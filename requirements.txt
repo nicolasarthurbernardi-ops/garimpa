@@ -1,0 +1,2 @@
+# Garimpa usa apenas a biblioteca padrão do Python.
+# Este arquivo existe para o Render reconhecer o projeto como serviço Python.

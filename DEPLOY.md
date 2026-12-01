@@ -1,0 +1,104 @@
+# Publicar o Garimpa 24h (Render + GitHub)
+
+O app precisa do `server.py` porque ele esconde a chave do Google e faz as
+consultas ao OpenStreetMap/Photon. Por isso o deploy é um **Web Service Python**,
+não apenas arquivos estáticos.
+
+O caminho abaixo usa o **Render** com o plano gratuito e um keepalive do GitHub
+Actions para reduzir o tempo em que o serviço dorme. O link fica no ar 24h, mas
+o plano gratuito pode ter um cold start de até ~1 minuto após um período ocioso.
+
+## 1. Repro no GitHub
+
+O repositório é público e não contém segredos (`.env` e `__pycache__` ficam de
+fora pelo `.gitignore`).
+
+```powershell
+git init
+git add .
+git commit -m "Garimpa com busca real e autocomplete de cidades"
+gh repo create garimpa --public --source=. --remote=origin --push
+```
+
+Se o nome `garimpa` já existir na sua conta, use outro nome:
+
+```powershell
+gh repo create garimpa-app --public --source=. --remote=origin --push
+```
+
+## 2. Criar o serviço no Render
+
+1. Entre em <https://dashboard.render.com/> com a conta do GitHub.
+2. Clique em **New +** → **Blueprint**.
+3. Conecte o GitHub e escolha o repositório `garimpa`.
+4. Confirme o arquivo `render.yaml` e clique em **Apply**.
+5. Aguarde o build. O Render mostra a URL parecida com
+   `https://garimpa-prospeccao.onrender.com`.
+
+O `render.yaml` já configura:
+
+- runtime Python 3.12;
+- `python server.py --host 0.0.0.0` (o Render injeta a porta em `PORT`);
+- health check em `/api/health`;
+- `GARIMPA_PUBLIC=1`, que desativa a gravação da chave do Google pela interface;
+- limites de 30 buscas/min e 240 sugestões/min por IP.
+
+Se preferir criar manualmente, use **New + → Web Service**, runtime Python 3,
+build `pip install -r requirements.txt` e start
+`python server.py --host 0.0.0.0`.
+
+## 3. Ativar o keepalive
+
+O plano free do Render dorme após alguns minutos sem tráfego. O workflow
+`.github/workflows/keepalive.yml` consulta `/api/health` a cada 10 minutos.
+Depois de copiar a URL do Render, cadastre-a como variável do repositório:
+
+```powershell
+gh variable set GARIMPA_URL --body "https://garimpa-prospeccao.onrender.com"
+```
+
+Ou em **GitHub → Settings → Secrets and variables → Actions → Variables**.
+O workflow também pode ser executado manualmente em **Actions → Manter o
+Garimpa acordado → Run workflow**.
+
+Observações:
+
+- O keepalive gratuito não é um SLA. O GitHub pode atrasar execuções agendadas
+  e desativa schedules após 60 dias sem atividade no repositório.
+- Se quiser disponibilidade realmente imediata o tempo todo, use o plano pago
+  **Starter** do Render ou outro host sempre ligado.
+- O link continua existindo 24h no plano free; o que pode acontecer é a primeira
+  requisição depois do sono demorar para responder.
+
+## 4. Google Places na versão pública
+
+A versão pública sobe apenas com OpenStreetMap. O botão de conectar chave fica
+oculto e `POST /api/key` responde 403.
+
+Se quiser habilitar o Google Places, configure `GOOGLE_MAPS_API_KEY` **nas
+variáveis de ambiente do Render**. Atenção: todos os visitantes usarão a mesma
+chave e o consumo será cobrado na sua conta. Antes disso, coloque autenticação,
+cotas por usuário e revisão dos termos do Google/LGPD. Nunca comite o `.env`.
+
+Não ative `GARIMPA_ALLOW_KEY_SAVE=1` em uma instância pública: qualquer pessoa
+poderia trocar a chave usada pelo servidor.
+
+## 5. Atualizar o site
+
+```powershell
+git add .
+git commit -m "Ajuste no Garimpa"
+git push
+```
+
+O Render faz o deploy automático a cada push (`autoDeploy: true`).
+
+## 6. Limites e privacidade
+
+- Os leads, anotações e preferências ficam no `localStorage` de cada visitante;
+  o servidor não mantém uma base de leads.
+- O Render registra logs de acesso (incluindo IP) conforme a política dele.
+- As buscas usam Nominatim, Overpass e Photon públicos. Para volume, hospede
+  instâncias próprias e revise as políticas de uso.
+- A instância é aberta: qualquer pessoa com o link pode fazer buscas. Os limites
+  por IP reduzem abuso, mas não substituem autenticação.
