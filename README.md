@@ -60,6 +60,9 @@ rode o SQL, ative o provedor Google e preencha as duas variáveis. O passo a pas
 completo, incluindo o SQL e o teste com duas contas, está em
 [`SUPABASE.md`](SUPABASE.md).
 
+O app também publica a [Política de Privacidade](privacidade.html) e os
+[Termos de Uso](termos.html), exigidos na tela de consentimento do Google.
+
 Sem essas variáveis, o login aparece como “ativação pendente” e o WhatsApp segue
 funcionando sem reservar o lead — o app não quebra.
 

@@ -48,7 +48,8 @@ link público e o deploy.
     lista e do detalhe; a aba **Gerada** continua disponível.
 - Corrigido o scroll do drawer: `#drawerContent`/`.drawer-inner` com altura
   definida e `.drawer-body` com `min-height: 0`, mantendo o rodapé visível.
-- **Login com Google + Procurados** (código pronto, ativação pendente):
+- **Login com Google + Procurados** (backend real configurado; falta publicar no
+  Render):
   - `/api/config` entrega `supabaseUrl`, `supabaseAnonKey` e `authConfigured`;
     `/api/health` também informa `authConfigured`.
   - Supabase Auth no navegador (CDN supabase-js v2, PKCE, sessão persistente e
@@ -66,6 +67,19 @@ link público e o deploy.
     navegação e modal responsivos no celular.
   - Projeto Supabase próprio e exclusivo deste app, separado do `v-trace` e de
     qualquer outro sistema (documentado em `SUPABASE.md`).
+- **Backend real criado em 01/12/2026** (separado do `v-trace`):
+  - projeto Supabase `metier-leads` (`vgwpggbtiimreynjfwsz`), região East US;
+  - tabela `lead_claims`, RLS e view `claimed_lead_ids` aplicadas pelo SQL Editor;
+  - provider Google ativado com cliente OAuth próprio do projeto
+    `metier-leads-tracker` (status **Em produção**, escopos básicos de e-mail e
+    perfil);
+  - Site URL `https://garimpa-prospeccao.onrender.com` e URLs de retorno para
+    produção, `localhost:4174/4175` e `127.0.0.1:4174/4175`;
+  - `SUPABASE_URL` e `SUPABASE_ANON_KEY` gravados só no `.env` local (ignorado
+    pelo Git) e ainda **não** cadastrados no Render.
+- Páginas públicas **Política de Privacidade** (`privacidade.html`) e **Termos de
+  Uso** (`termos.html`), exigidas na tela de consentimento do Google, com links
+  no rodapé do app.
 - `SUPABASE.md` com SQL (tabela, RLS e view), Google Cloud, Supabase, Render e
   teste com duas contas.
 - Layout responsivo, foco preso nos modais, Escape para fechar e atribuição
@@ -77,9 +91,10 @@ link público e o deploy.
 
 - Repositório: https://github.com/nicolasarthurbernardi-ops/garimpa
 - Link: https://garimpa-prospeccao.onrender.com
-- Último commit: `1034e23` (login Google + Procurados). O Render ainda não
-  aplicou este commit: a versão pública respondida era `20261201-9`, com o título
-  antigo. É preciso **Manual Sync / Deploy latest commit** no painel do Render.
+- Último commit antes das páginas legais: `9c3e6e4`. O Render ainda não aplicou
+  os commits do login: a versão pública respondida era `20261201-9`, com o título
+  antigo. É preciso **Manual Sync / Deploy latest commit** no painel do Render
+  (a sessão do painel expirou; é necessário entrar de novo).
 - Web Service Python no Render (plano free), blueprint `garimpa`, deploy
   automático a cada push.
 - `GARIMPA_PUBLIC=1`: esconde “Conectar Google Places” e bloqueia `POST /api/key`.
@@ -144,9 +159,14 @@ link público e o deploy.
 
 ## Pendências conhecidas
 
-- **Login real ainda não ativado**: faltam um projeto Supabase e o cliente OAuth
-  do Google. O fluxo foi testado com mock; o passo a passo está em `SUPABASE.md`.
-  Sem `SUPABASE_URL`/`SUPABASE_ANON_KEY`, o site não reserva leads.
+- **Login real ainda não está no ar**: o Supabase e o cliente OAuth já existem,
+  mas o Render ainda serve a versão antiga. Falta entrar no painel do Render,
+  cadastrar `SUPABASE_URL`/`SUPABASE_ANON_KEY` e fazer o deploy do commit mais
+  recente. As páginas legais também precisam estar publicadas para a tela de
+  consentimento do Google.
+- O teste de login com Google no navegador ficou incompleto porque a sessão do
+  Google expirou no meio do fluxo (o consentimento chegou a abrir, provando que
+  client ID, secret e URL de retorno estão corretos).
 - **Google Places não testado**: não há chave neste computador. O caminho de
   erro (chave inválida/sem faturamento) foi implementado, mas não executado.
 - A instância pública está sem chave do Google. Para habilitar, configure
@@ -165,9 +185,11 @@ link público e o deploy.
 
 ## Próximos passos
 
-1. Criar o projeto Supabase, rodar o SQL e ativar o Google seguindo `SUPABASE.md`.
-2. Cadastrar `SUPABASE_URL` e `SUPABASE_ANON_KEY` no Render e conferir
-   `/api/health` com `authConfigured: true`.
+1. Entrar no Render, cadastrar `SUPABASE_URL` e `SUPABASE_ANON_KEY` (as mesmas do
+   `.env` local) e fazer o deploy dos commits `1034e23`, `9c3e6e4` e do commit
+   com as páginas legais; conferir `/api/health` com `authConfigured: true`.
+2. Publicar `privacidade.html` e `termos.html` (vão no mesmo deploy) e conferir
+   as duas páginas no link público.
 3. Testar com duas contas Google reais: chamar na conta A, confirmar que o lead
    some na conta B e que só a conta A o vê em Procurados.
 4. Testar com uma chave real do Google Places (incluindo erro de cota/chave).
