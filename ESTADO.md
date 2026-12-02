@@ -48,8 +48,8 @@ link público e o deploy.
     lista e do detalhe; a aba **Gerada** continua disponível.
 - Corrigido o scroll do drawer: `#drawerContent`/`.drawer-inner` com altura
   definida e `.drawer-body` com `min-height: 0`, mantendo o rodapé visível.
-- **Login com Google + Procurados** (backend real configurado; falta publicar no
-  Render):
+- **Login com Google + Procurados** (backend real publicado e testado em
+  01/12/2026):
   - `/api/config` entrega `supabaseUrl`, `supabaseAnonKey` e `authConfigured`;
     `/api/health` também informa `authConfigured`.
   - Supabase Auth no navegador (CDN supabase-js v2, PKCE, sessão persistente e
@@ -75,8 +75,8 @@ link público e o deploy.
     perfil);
   - Site URL `https://garimpa-prospeccao.onrender.com` e URLs de retorno para
     produção, `localhost:4174/4175` e `127.0.0.1:4174/4175`;
-  - `SUPABASE_URL` e `SUPABASE_ANON_KEY` gravados só no `.env` local (ignorado
-    pelo Git) e ainda **não** cadastrados no Render.
+  - `SUPABASE_URL` e `SUPABASE_ANON_KEY` gravados no `.env` local (ignorado pelo
+    Git) e cadastrados no Render em 01/12/2026.
 - Páginas públicas **Política de Privacidade** (`privacidade.html`) e **Termos de
   Uso** (`termos.html`), exigidas na tela de consentimento do Google, com links
   no rodapé do app.
@@ -91,10 +91,9 @@ link público e o deploy.
 
 - Repositório: https://github.com/nicolasarthurbernardi-ops/garimpa
 - Link: https://garimpa-prospeccao.onrender.com
-- Último commit antes das páginas legais: `9c3e6e4`. O Render ainda não aplicou
-  os commits do login: a versão pública respondida era `20261201-9`, com o título
-  antigo. É preciso **Manual Sync / Deploy latest commit** no painel do Render
-  (a sessão do painel expirou; é necessário entrar de novo).
+- Deploy de 01/12/2026 concluído com sucesso (21:59 GMT-3, 32 s), commit
+  `0904564` e variáveis `SUPABASE_URL`/`SUPABASE_ANON_KEY`. A versão pública é
+  `20261201-19`, com o título **Metier Leads Tracker** e as páginas legais.
 - Web Service Python no Render (plano free), blueprint `garimpa`, deploy
   automático a cada push.
 - `GARIMPA_PUBLIC=1`: esconde “Conectar Google Places” e bloqueia `POST /api/key`.
@@ -149,6 +148,21 @@ link público e o deploy.
     sem variáveis;
   - filtro do servidor conferido: com variáveis de teste, `/api/search` não
     quebra quando o Supabase está inacessível e continua devolvendo leads.
+- **Fluxo real publicado (01/12/2026, versão 20261201-19)**:
+  - home pública com título Metier Leads Tracker, link do Google e páginas
+    `privacidade.html`/`termos.html` respondendo 200;
+  - `/api/health` com `authConfigured: true` e `/api/config` entregando o projeto
+    Supabase real `metier-leads`;
+  - login com uma conta Google real concluído pelo domínio público;
+  - busca real em São Paulo (salão + pet shop) e clique em **Chamar no Zap**:
+    o lead “Ateliê Well_MakeHair” foi reservado e abriu a prévia do WhatsApp com
+    o aviso de reserva;
+  - o lead apareceu em **Procurados** com data, telefone e botão de WhatsApp;
+  - `/api/search` sem sessão, com a reserva ativa: 384 leads e
+    `claimedFiltered: 1`, sem o lead reservado (filtro global conferido);
+  - **Devolver à busca** pediu confirmação, apagou a reserva e zerou Procurados;
+  - depois da devolução, `/api/search` voltou a listar o lead e a view
+    `claimed_lead_ids` respondeu `[]`.
 - Checagem visual em 390 px (iframe, versão 20261201-18):
   - cabeçalho quebra em duas linhas sem corte: marca, conta, fonte e ajuda na
     primeira; Buscar, Meus leads, Procurados e Como funciona na segunda;
@@ -159,14 +173,9 @@ link público e o deploy.
 
 ## Pendências conhecidas
 
-- **Login real ainda não está no ar**: o Supabase e o cliente OAuth já existem,
-  mas o Render ainda serve a versão antiga. Falta entrar no painel do Render,
-  cadastrar `SUPABASE_URL`/`SUPABASE_ANON_KEY` e fazer o deploy do commit mais
-  recente. As páginas legais também precisam estar publicadas para a tela de
-  consentimento do Google.
-- O teste de login com Google no navegador ficou incompleto porque a sessão do
-  Google expirou no meio do fluxo (o consentimento chegou a abrir, provando que
-  client ID, secret e URL de retorno estão corretos).
+- O teste com duas contas Google ao mesmo tempo ainda pode ser repetido na
+  interface; o filtro global já foi confirmado por uma requisição sem sessão,
+  que deixou de receber o lead reservado.
 - **Google Places não testado**: não há chave neste computador. O caminho de
   erro (chave inválida/sem faturamento) foi implementado, mas não executado.
 - A instância pública está sem chave do Google. Para habilitar, configure
@@ -185,16 +194,12 @@ link público e o deploy.
 
 ## Próximos passos
 
-1. Entrar no Render, cadastrar `SUPABASE_URL` e `SUPABASE_ANON_KEY` (as mesmas do
-   `.env` local) e fazer o deploy dos commits `1034e23`, `9c3e6e4` e do commit
-   com as páginas legais; conferir `/api/health` com `authConfigured: true`.
-2. Publicar `privacidade.html` e `termos.html` (vão no mesmo deploy) e conferir
-   as duas páginas no link público.
-3. Testar com duas contas Google reais: chamar na conta A, confirmar que o lead
-   some na conta B e que só a conta A o vê em Procurados.
-4. Testar com uma chave real do Google Places (incluindo erro de cota/chave).
-5. Revisar os termos do Google, a LGPD e as regras do WhatsApp antes de uso
+1. Repetir o teste de reserva com duas contas Google reais na interface: chamar
+   na conta A, confirmar que o lead some na conta B e que só a conta A o vê em
+   Procurados.
+2. Testar com uma chave real do Google Places (incluindo erro de cota/chave).
+3. Revisar os termos do Google, a LGPD e as regras do WhatsApp antes de uso
    comercial.
-6. Avaliar paginação/limite maior no Overpass e um servidor próprio.
-7. Testar novamente em navegador após mudanças de UI e conferir responsividade.
-8. Opcional: configurar um domínio próprio no Render.
+4. Avaliar paginação/limite maior no Overpass e um servidor próprio.
+5. Testar novamente em navegador após mudanças de UI e conferir responsividade.
+6. Opcional: configurar um domínio próprio no Render.
