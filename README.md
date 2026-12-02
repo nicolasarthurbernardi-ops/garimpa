@@ -25,8 +25,8 @@ Google pela interface. O workflow `.github/workflows/keepalive.yml` consulta
 - Permite escrever a **sua própria mensagem**, com atalhos como `{nome}`,
   `{primeiro_nome}`, `{cidade}`, `{categoria}` e `{servico}`, e salvá-la para usar
   em todos os leads. A mensagem gerada continua disponível na outra aba.
-- Com o login ativo, ao chamar um lead no WhatsApp ele é **reservado**: some da
-  busca de todos e fica na aba **Procurados**, só na conta de quem chamou.
+- Não tem cadastro nem login: a busca, os leads salvos e o WhatsApp funcionam
+  direto, sem conta.
 
 Não existe modo demonstrativo nem lista fictícia: se a fonte falhar, o app mostra
 o erro em vez de inventar resultados.
@@ -43,28 +43,19 @@ o erro em vez de inventar resultados.
 A aba **Gerada** continua disponível para a mensagem automática baseada no serviço
 escolhido e nos sinais do lead.
 
-## Login Google e Procurados
+## Sem login
 
-Com **SUPABASE_URL** e **SUPABASE_ANON_KEY** configurados, o app ativa o login
-com Google e a reserva global de leads:
+O app não tem cadastro, conta ou login. Tudo fica no navegador:
 
-1. Qualquer pessoa pode buscar sem login.
-2. Para abrir o WhatsApp de um lead, é preciso entrar com uma conta Google.
-3. Ao abrir o WhatsApp, o lead é marcado como chamado: desaparece da busca de
-   todos e aparece em **Procurados**, visível apenas para quem chamou.
-4. Em **Procurados**, a própria pessoa pode **Devolver à busca** se quiser liberar
-   o lead novamente.
+1. A busca é pública e não pede identificação.
+2. **Meus leads**, status, anotações e a mensagem salva ficam no `localStorage`
+   deste navegador.
+3. O botão de WhatsApp abre a conversa direto, sem reservar o lead.
+4. Para apagar os dados, remova os leads em **Meus leads** ou limpe os dados do
+   site nas configurações do navegador.
 
-A configuração leva poucos minutos e é gratuita: crie o projeto no Supabase,
-rode o SQL, ative o provedor Google e preencha as duas variáveis. O passo a passo
-completo, incluindo o SQL e o teste com duas contas, está em
-[`SUPABASE.md`](SUPABASE.md).
-
-O app também publica a [Política de Privacidade](privacidade.html) e os
-[Termos de Uso](termos.html), exigidos na tela de consentimento do Google.
-
-Sem essas variáveis, o login aparece como “ativação pendente” e o WhatsApp segue
-funcionando sem reservar o lead — o app não quebra.
+O app publica a [Política de Privacidade](privacidade.html) e os
+[Termos de Uso](termos.html).
 
 ## Requisitos
 
@@ -112,10 +103,9 @@ dos resultados e no rodapé do app.
 
 | Rota | Método | Descrição |
 | --- | --- | --- |
-| `/api/health` | GET | Informa se o Google e o login estão configurados e qual fonte será usada. |
-| `/api/config` | GET | Entrega a URL e a chave pública do Supabase para o navegador. |
+| `/api/health` | GET | Informa se o Google está configurado e qual fonte será usada. |
 | `/api/cities` | GET | Sugere cidades para `q` (mínimo 2 caracteres) via Photon/OSM. |
-| `/api/search` | GET | Busca real por `city`, `neighborhood`, `categories` e `source`; omite leads já procurados. |
+| `/api/search` | GET | Busca real por `city`, `neighborhood`, `categories` e `source`. |
 | `/api/key` | POST | Valida o formato e salva a chave do Google no `.env` local. |
 
 Parâmetros de `/api/search`:
@@ -146,12 +136,7 @@ Parâmetros de `/api/search`:
 - **Dados salvos**: leads, anotações, preferências e a sua mensagem ficam no
   `localStorage` deste navegador (`garimpa_saved_v2`, `garimpa_prefs_v2` e
   `metier_custom_message_v1`). As chaves antigas foram mantidas para não perder a
-  lista já salva. O login identifica a conta para reservar leads em **Procurados**,
-  mas não sincroniza “Meus leads” nem a mensagem entre dispositivos.
-- **Procurados**: a tabela do Supabase guarda o ID do lead, o snapshot público do
-  negócio e o ID da conta que chamou. A view pública usada pelo filtro expõe
-  somente os IDs dos leads reservados; o histórico de cada pessoa é protegido por
-  Row Level Security. Veja `SUPABASE.md`.
+  lista já salva. Nada é sincronizado entre dispositivos.
 - **Atribuição OSM**: resultados do OpenStreetMap usam dados de
   [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
@@ -176,12 +161,11 @@ hospede o servidor e as fontes de dados em infraestrutura própria.
 garimpa/          (pasta e repositório mantidos por compatibilidade)
   index.html      interface
   styles.css      estilos
-  app.js          busca, filtros, leads, CSV, mensagens e Procurados
+  app.js          busca, filtros, leads, CSV e mensagens
   data.js         ofertas, categorias e status
   server.py       servidor + Google Places + OpenStreetMap
-  SUPABASE.md     login Google, SQL e teste com duas contas
   render.yaml     blueprint do Render
-  .env.example    modelo de variáveis (Google e Supabase)
+  .env.example    modelo de variáveis (Google Places)
   favicon.svg     ícone
 ```
 
@@ -194,8 +178,4 @@ garimpa/          (pasta e repositório mantidos por compatibilidade)
   área ou conecte o Google Places.
 - **“O Google recusou a chave”**: confira a Places API (New), o faturamento e as
   restrições da chave no Google Cloud.
-- **Login em “ativação pendente”**: faltam `SUPABASE_URL`/`SUPABASE_ANON_KEY` no
-  servidor. Siga `SUPABASE.md`.
-- **“Este lead já foi chamado por outra pessoa”**: a reserva é global de propósito;
-  o lead só volta se a conta que chamou usar **Devolver à busca**.
 - **Porta ocupada**: use `python server.py --port 4180`.

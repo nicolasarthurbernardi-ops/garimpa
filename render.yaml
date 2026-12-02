@@ -19,8 +19,3 @@ services:
         value: "30"
       - key: GARIMPA_CITY_LIMIT
         value: "240"
-      # Preencha no painel do Render. Veja SUPABASE.md.
-      - key: SUPABASE_URL
-        sync: false
-      - key: SUPABASE_ANON_KEY
-        sync: false
