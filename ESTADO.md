@@ -76,15 +76,17 @@ para preservar o link público e o deploy.
   tem login). Em produção, o iframe usa `https://garimpa-prospeccao.onrender.com/`;
   na prévia local, `http://127.0.0.1:4174/`.
 - Versões de cache: `styles.css` e `app.js` em `20261202-02`.
-- O visual novo ainda não está publicado; o link público continua com a versão
-  verde e a tela de login.
+- O visual novo já está commitado e no GitHub (`88d4afc`), mas ainda não foi
+  publicado pelo Render; o link público continua com a versão verde e a tela de
+  login até o redeploy.
 
 ## Deploy público
 
 - Repositório: https://github.com/nicolasarthurbernardi-ops/garimpa
 - Link: https://garimpa-prospeccao.onrender.com
-- A versão publicada ainda é a anterior à remoção do login; o push depende de
-  credenciais Git neste computador.
+- O commit `88d4afc` (versão preto e branco, sem login) já está no branch `main`.
+  O Render ainda serve o deploy antigo; se o deploy automático não disparar, use
+  **Manual Deploy → Deploy latest commit** no dashboard.
 - Web Service Python no Render (plano free), blueprint `garimpa`, deploy
   automático a cada push.
 - `GARIMPA_PUBLIC=1`: esconde “Conectar Google Places” e bloqueia `POST /api/key`.
@@ -133,16 +135,16 @@ para preservar o link público e o deploy.
 - Exportar/armazenar dados do Google exige revisão dos termos do Google e da LGPD.
 - “Marcar como contatado” mantém um status avançado já escolhido e informa isso
   no toast; não é um bug, mas a mensagem pode ser refinada.
-- O Git foi localizado no GitHub Desktop, mas as mudanças não foram commitadas
-  nem publicadas (o usuário pediu para não publicar agora).
+- O commit da versão preto e branco já foi enviado ao GitHub; falta o Render
+  rebuildar. Se o deploy automático não rodar, disparar manualmente no dashboard.
 
 ## Próximos passos
 
 1. Reiniciar o servidor local e conferir no navegador: nenhum botão de login,
    WhatsApp abre direto, Meus leads e CSV funcionam, console sem erros.
 2. Testar com uma chave real do Google Places (incluindo erro de cota/chave).
-3. Quando o usuário autorizar, commitar e publicar a versão sem login no
-   Render.
+3. Publicar a versão sem login no Render (manual deploy, se o automático não
+   disparar) e confirmar o visual preto e branco na URL pública.
 4. Revisar os termos do Google, a LGPD e as regras do WhatsApp antes de uso
    comercial.
 5. Avaliar paginação/limite maior no Overpass e um servidor próprio.
