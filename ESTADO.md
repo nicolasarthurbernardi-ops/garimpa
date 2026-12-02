@@ -50,6 +50,8 @@ link público e o deploy.
   definida e `.drawer-body` com `min-height: 0`, mantendo o rodapé visível.
 - **Login com Google + Procurados** (backend real publicado e testado em
   01/12/2026):
+  - Único provedor de login: **Google**. O app não tem login com GitHub/Git; o
+    GitHub é usado apenas no repositório e no painel do Render.
   - `/api/config` entrega `supabaseUrl`, `supabaseAnonKey` e `authConfigured`;
     `/api/health` também informa `authConfigured`.
   - Supabase Auth no navegador (CDN supabase-js v2, PKCE, sessão persistente e
