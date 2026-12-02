@@ -76,17 +76,19 @@ para preservar o link público e o deploy.
   tem login). Em produção, o iframe usa `https://garimpa-prospeccao.onrender.com/`;
   na prévia local, `http://127.0.0.1:4174/`.
 - Versões de cache: `styles.css` e `app.js` em `20261202-02`.
-- O visual novo já está commitado e no GitHub (`88d4afc`), mas ainda não foi
-  publicado pelo Render; o link público continua com a versão verde e a tela de
-  login até o redeploy.
+- O visual novo está publicado no Render desde 02/12/2026 (deploy manual do
+  commit `20e24cd`, que inclui o `88d4afc`). A URL pública já serve o CSS preto e
+  branco, sem a tela de login e sem a aba **Procurados**.
 
 ## Deploy público
 
 - Repositório: https://github.com/nicolasarthurbernardi-ops/garimpa
 - Link: https://garimpa-prospeccao.onrender.com
-- O commit `88d4afc` (versão preto e branco, sem login) já está no branch `main`.
-  O Render ainda serve o deploy antigo; se o deploy automático não disparar, use
-  **Manual Deploy → Deploy latest commit** no dashboard.
+- Deploy ao vivo: commit `20e24cd` no branch `main`, publicado em 02/12/2026 às
+  15:59 (GMT-3) via **Manual Deploy → Deploy latest commit**. O serviço continua
+  com deploy automático configurado, mas o webhook do GitHub não disparou nos
+  pushes anteriores; se isso repetir, usar o deploy manual.
+- Versão no ar: `styles.css?v=20261202-02` e `app.js?v=20261202-02`.
 - Web Service Python no Render (plano free), blueprint `garimpa`, deploy
   automático a cada push.
 - `GARIMPA_PUBLIC=1`: esconde “Conectar Google Places” e bloqueia `POST /api/key`.
@@ -118,6 +120,12 @@ para preservar o link público e o deploy.
 - `GET /api/config` responde 404 e `/api/search` não devolve `claimedFiltered`.
 - Cabeçalho e páginas em 320, 480 e 820 px sem overflow e sem nós de login ou
   Procurados no DOM.
+- Produção após o redeploy (02/12/2026): home 200 com `styles.css?v=20261202-02`,
+  sem “Entrar com Google” e sem **Procurados**; `--lime: #f2f2f2`, fundo
+  `rgb(5, 5, 5)` e hero em cinza claro, confirmados no navegador.
+- `/api/health` em produção: 200, `google:false`, `osm:true`, fonte
+  `openstreetmap`. Busca real em Curitiba com `categories=padaria`: 200 e 202
+  estabelecimentos retornados.
 
 ## Pendências conhecidas
 
@@ -135,17 +143,16 @@ para preservar o link público e o deploy.
 - Exportar/armazenar dados do Google exige revisão dos termos do Google e da LGPD.
 - “Marcar como contatado” mantém um status avançado já escolhido e informa isso
   no toast; não é um bug, mas a mensagem pode ser refinada.
-- O commit da versão preto e branco já foi enviado ao GitHub; falta o Render
-  rebuildar. Se o deploy automático não rodar, disparar manualmente no dashboard.
+- O deploy automático do Render não disparou nos pushes de 02/12/2026, mesmo
+  com o repositório conectado. O redeploy manual resolveu; investigar o webhook
+  se isso voltar a acontecer.
 
 ## Próximos passos
 
 1. Reiniciar o servidor local e conferir no navegador: nenhum botão de login,
    WhatsApp abre direto, Meus leads e CSV funcionam, console sem erros.
 2. Testar com uma chave real do Google Places (incluindo erro de cota/chave).
-3. Publicar a versão sem login no Render (manual deploy, se o automático não
-   disparar) e confirmar o visual preto e branco na URL pública.
-4. Revisar os termos do Google, a LGPD e as regras do WhatsApp antes de uso
+3. Revisar os termos do Google, a LGPD e as regras do WhatsApp antes de uso
    comercial.
-5. Avaliar paginação/limite maior no Overpass e um servidor próprio.
-6. Opcional: configurar um domínio próprio no Render.
+4. Avaliar paginação/limite maior no Overpass e um servidor próprio.
+5. Opcional: configurar um domínio próprio no Render.
