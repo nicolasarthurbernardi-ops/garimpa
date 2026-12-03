@@ -1,6 +1,6 @@
 # Estado do Metier Leads Tracker
 
-Atualizado em 02/12/2026.
+Atualizado em 03/12/2026.
 
 ## Visão
 
@@ -90,11 +90,32 @@ para preservar o link público e o deploy.
   pushes anteriores; se isso repetir, usar o deploy manual.
 - Versão no ar: `styles.css?v=20261202-02` e `app.js?v=20261202-02`.
 - Web Service Python no Render (plano free), blueprint `garimpa`, deploy
-  automático a cada push.
+  automático configurado, mas o webhook do GitHub falhou de novo em 03/12/2026.
 - `GARIMPA_PUBLIC=1`: esconde “Conectar Google Places” e bloqueia `POST /api/key`.
 - Limites públicos: 30 buscas/min e 240 sugestões/min por IP.
-- Keepalive: `.github/workflows/keepalive.yml` consulta `/api/health` a cada
-  10 minutos; variável `GARIMPA_URL` configurada.
+- Keepalive: `.github/workflows/keepalive.yml` roda um job de 5 h 50 min a cada
+  4 h e consulta `/api/health` a cada 8 min; variável `GARIMPA_URL` configurada.
+
+## Resiliência a cold start (03/12/2026)
+
+- O app espera o Render acordar em vez de falhar: tenta `/api/health` com
+  timeout, mostra `Acordando o serviço...`, repete a checagem por até 95 s e
+  refaz sozinho a busca que falhou quando o servidor volta.
+- O `server.py` responde `Access-Control-Allow-Origin: *` em `/api/*` e trata
+  `OPTIONS`, para o painel do metier conseguir consultar a saúde do tracker sem
+  esbarrar em CORS.
+- O metier usa essa checagem antes de carregar o iframe e esconde a tela de
+  abertura do Render atrás do próprio aviso `acordando o tracker`.
+- Commit enviado: `cb34b309dcded317283d8f01c2af3b4147717a59`
+  (`app.js?v=20261203-01`).
+- O keepalive curto do GitHub era atrasado para cerca de 2 h. O workflow novo
+  começa a cada 4 h, dura 5 h 50 min e pinga a cada 8 min; a execução manual
+  `47167564907` foi disparada em 03/12/2026 às 17:53 UTC.
+- Às 18:10 UTC de 03/12/2026 o Render ainda servia a versão anterior
+  (`20261202-02`) e sem CORS; o deploy automático não disparou. Enquanto o
+  deploy manual não for feito, a busca pública continua funcionando (teste com
+  339 leads em São Paulo) e o metier acorda o serviço pelo fallback do
+  `favicon.svg`. O deploy manual libera o CORS e a repetição automática.
 
 ## Verificado
 
@@ -126,6 +147,15 @@ para preservar o link público e o deploy.
 - `/api/health` em produção: 200, `google:false`, `osm:true`, fonte
   `openstreetmap`. Busca real em Curitiba com `categories=padaria`: 200 e 202
   estabelecimentos retornados.
+- Em 03/12/2026, busca pública pela interface em São Paulo: 339 negócios no
+  filtro, 3 com WhatsApp e 2 só no Instagram, sem erro no console.
+- Teste de resiliência local: servidor parado → `Acordando o serviço...` →
+  servidor reiniciado → busca refeita sozinha com 360 leads, sem erro.
+- Painel do metier na prévia pública: o iframe só recebeu `src` depois da
+  sondagem de saúde; o tracker abriu, sem a tela de abertura do Render e sem
+  erro de JavaScript.
+- Keepalive novo: execução manual `47167564907` iniciada com sucesso em
+  03/12/2026 às 17:53 UTC.
 
 ## Pendências conhecidas
 
@@ -143,16 +173,22 @@ para preservar o link público e o deploy.
 - Exportar/armazenar dados do Google exige revisão dos termos do Google e da LGPD.
 - “Marcar como contatado” mantém um status avançado já escolhido e informa isso
   no toast; não é um bug, mas a mensagem pode ser refinada.
-- O deploy automático do Render não disparou nos pushes de 02/12/2026, mesmo
-  com o repositório conectado. O redeploy manual resolveu; investigar o webhook
-  se isso voltar a acontecer.
+- O deploy automático do Render não disparou nos pushes de 02/12/2026 nem no
+  `cb34b30` de 03/12/2026, mesmo com o repositório conectado. O redeploy manual
+  resolveu na primeira vez; o webhook precisa ser reconectado no painel do
+  Render.
+- **Deploy manual pendente** do commit `cb34b30` para liberar CORS e a repetição
+  automática da busca na versão pública.
 
 ## Próximos passos
 
-1. Reiniciar o servidor local e conferir no navegador: nenhum botão de login,
-   WhatsApp abre direto, Meus leads e CSV funcionam, console sem erros.
-2. Testar com uma chave real do Google Places (incluindo erro de cota/chave).
-3. Revisar os termos do Google, a LGPD e as regras do WhatsApp antes de uso
+1. No Render, abrir o serviço do tracker e usar
+   **Manual Deploy → Deploy latest commit** para publicar o `cb34b30`.
+2. Conferir na URL pública `app.js?v=20261203-01` e o cabeçalho
+   `Access-Control-Allow-Origin: *` em `/api/health`.
+3. Repetir a busca pública e abrir o tracker pelo painel do metier.
+4. Testar com uma chave real do Google Places (incluindo erro de cota/chave).
+5. Revisar os termos do Google, a LGPD e as regras do WhatsApp antes de uso
    comercial.
-4. Avaliar paginação/limite maior no Overpass e um servidor próprio.
-5. Opcional: configurar um domínio próprio no Render.
+6. Avaliar paginação/limite maior no Overpass e um servidor próprio.
+7. Opcional: configurar um domínio próprio no Render.

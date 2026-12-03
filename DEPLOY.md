@@ -5,8 +5,9 @@ consultas ao OpenStreetMap/Photon. Por isso o deploy é um **Web Service Python*
 não apenas arquivos estáticos.
 
 O caminho abaixo usa o **Render** com o plano gratuito e um keepalive do GitHub
-Actions para reduzir o tempo em que o serviço dorme. O link fica no ar 24h, mas
-o plano gratuito pode ter um cold start de até ~1 minuto após um período ocioso.
+Actions para reduzir o tempo em que o serviço dorme. O keepalive novo mantém um
+job quase contínuo, mas o plano gratuito ainda pode ter um cold start após uma
+falha ou atraso do GitHub.
 
 ## Status atual
 
@@ -14,9 +15,12 @@ o plano gratuito pode ter um cold start de até ~1 minuto após um período ocio
 - Link: <https://garimpa-prospeccao.onrender.com>
 - Nome exibido: **Metier Leads Tracker**. Repositório, blueprint e URL mantêm
   `garimpa` para não quebrar o deploy nem o link público.
-- Blueprint: `garimpa`, com deploy automático a cada push.
-- Keepalive: ativo; a variável `GARIMPA_URL` já está cadastrada e o workflow foi
-  executado manualmente com sucesso.
+- Blueprint: `garimpa`, com deploy automático configurado, mas o webhook do
+  GitHub não disparou nos pushes de 03/12/2026. O commit `cb34b30` (CORS +
+  repetição automática da busca) está no `main` e precisa de um
+  **Manual Deploy → Deploy latest commit**.
+- Keepalive: ativo; a variável `GARIMPA_URL` está cadastrada. O job roda 5 h 50
+  min a cada 4 h e consulta `/api/health` a cada 8 min.
 - Sem login: a busca, **Meus leads** e o WhatsApp funcionam sem conta. Não há
   variáveis do Supabase no deploy.
 
@@ -66,7 +70,9 @@ build `pip install -r requirements.txt` e start
 ## 3. Ativar o keepalive
 
 O plano free do Render dorme após alguns minutos sem tráfego. O workflow
-`.github/workflows/keepalive.yml` consulta `/api/health` a cada 10 minutos.
+`.github/workflows/keepalive.yml` usa um job longo para contornar o atraso do
+GitHub: começa a cada 4 h, fica ativo por 5 h 50 min e consulta `/api/health`
+a cada 8 min. O cron `*/10` anterior era executado só a cada ~2 h na prática.
 No deploy atual ele já está ativo, com a variável abaixo cadastrada. Para
 reconfigurar em outra conta, cadastre a URL como variável do repositório:
 
@@ -91,6 +97,9 @@ Observações:
   **Starter** do Render ou outro host sempre ligado.
 - O link continua existindo 24h no plano free; o que pode acontecer é a primeira
   requisição depois do sono demorar para responder.
+- A versão `app.js?v=20261203-01` espera até 95 s, mostra `Acordando o serviço...`
+  e refaz sozinha a busca que falhou. O `server.py` libera CORS em `/api/*` para
+  o painel do metier checar a saúde antes de carregar o iframe.
 
 ## 4. Google Places na versão pública
 
@@ -113,7 +122,11 @@ git commit -m "Ajuste no Metier Leads Tracker"
 git push
 ```
 
-O Render faz o deploy automático a cada push (`autoDeploy: true`).
+O Render está configurado com `autoDeploy: true`, mas o webhook do GitHub falhou
+nos pushes de 02/12/2026 e 03/12/2026. Se a versão pública não mudar em alguns
+minutos, entre em <https://dashboard.render.com/>, abra o serviço do tracker e
+use **Manual Deploy → Deploy latest commit**. Reconecte a integração do GitHub
+no painel para o deploy automático voltar.
 
 ## 6. Limites e privacidade
 

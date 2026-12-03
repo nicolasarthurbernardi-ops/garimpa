@@ -8,8 +8,14 @@ destaca quem não tem site e prepara a abordagem para o WhatsApp.
 
 O app está publicado em **https://garimpa-prospeccao.onrender.com** (Render,
 plano free). A versão pública usa OpenStreetMap e não permite conectar a chave do
-Google pela interface. O workflow `.github/workflows/keepalive.yml` consulta
-`/api/health` a cada 10 minutos para reduzir o tempo em que o serviço dorme.
+Google pela interface. O workflow `.github/workflows/keepalive.yml` mantém um job
+de 5 h 50 min a cada 4 h e consulta `/api/health` a cada 8 min para reduzir o
+tempo em que o serviço dorme.
+
+Se o serviço ainda estiver acordando, o app mostra `Acordando o serviço...`,
+espera até 95 s e refaz a busca sozinho quando o servidor responde. O painel do
+metier faz a mesma espera antes de abrir o tracker, sem mostrar a tela de
+abertura do Render.
 
 ## O que o app faz
 
