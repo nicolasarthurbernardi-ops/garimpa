@@ -273,6 +273,8 @@
     hasSearched: false,
     lastSource: "",
     lastError: "",
+    lastErrorServer: false,
+    pendingSearch: false,
     coverage: null,
     abort: null,
   };
@@ -285,6 +287,9 @@
   let cityToken = 0;
   let cityOptions = [];
   let cityActive = -1;
+  let serverRetryTimer = null;
+  let serverRetryDelay = 4000;
+  let serverCheckPromise = null;
 
   function persistPrefs() {
     clearTimeout(prefsTimer);
@@ -405,11 +410,13 @@
     const label = $(".btn-search-label");
     if (!label || state.loading) return;
     if (!state.serverReady) {
-      label.textContent = state.mode === "checking"
-        ? "Conectando..."
-        : IS_LOCAL_HOST
-          ? "Servidor offline"
-          : "Serviço indisponível";
+      label.textContent = state.mode === "waking"
+        ? "Acordando o serviço..."
+        : state.mode === "checking"
+          ? "Conectando..."
+          : IS_LOCAL_HOST
+            ? "Servidor offline"
+            : "Serviço indisponível";
       return;
     }
     label.textContent = state.googleReady ? "Buscar no Google" : "Buscar no OpenStreetMap";
@@ -455,10 +462,15 @@
 
   async function fetchSearch({ scroll = true } = {}) {
     if (!state.serverReady) {
-      toast(IS_LOCAL_HOST
-        ? "O servidor local está offline. Rode `python server.py` dentro da pasta garimpa e recarregue a página."
-        : "O serviço público ainda não respondeu. Aguarde alguns segundos e recarregue a página.", { tone: "warn", duration: 7000 });
-      return;
+      toast("O serviço está acordando. A busca começa sozinha quando ele responder.", { tone: "warn", duration: 7000 });
+      const ready = await waitForServer(95000);
+      if (!ready) {
+        toast(IS_LOCAL_HOST
+          ? "O servidor local não respondeu. Rode `python server.py` dentro da pasta garimpa e recarregue a página."
+          : "O serviço público não acordou a tempo. Tente de novo em alguns segundos ou abra em nova aba.", { tone: "warn", duration: 8000 });
+        updateSearchCount();
+        return;
+      }
     }
     if (!state.categories.length) {
       toast("Escolha de 1 a 5 tipos de negócio para buscar.", { tone: "warn" });
@@ -477,6 +489,8 @@
     const token = state.token;
     state.hasSearched = true;
     state.lastError = "";
+    state.lastErrorServer = false;
+    state.pendingSearch = false;
     state.coverage = null;
     if (state.abort) state.abort.abort();
     const controller = new AbortController();
@@ -522,11 +536,27 @@
       }
     } catch (error) {
       if (token !== state.token) return;
+      const serverAsleep = error instanceof SyntaxError
+        || error.name === "TypeError"
+        || /failed to fetch|load failed|unexpected token|json/i.test(error.message || "");
       state.data = [];
       state.hasSearched = true;
       state.lastError = error.name === "AbortError"
         ? "A busca demorou mais de 95 segundos e foi cancelada. Tente novamente ou reduza a área (informe um bairro)."
-        : error.message || "Não foi possível consultar os dados reais.";
+        : serverAsleep
+          ? IS_LOCAL_HOST
+            ? "O servidor local parou de responder. Vou tentar de novo; se ele estiver fechado, rode `python server.py`."
+            : "O serviço público pode ter dormido no meio da busca. Vou tentar acordá-lo; tente de novo em alguns segundos."
+          : error.message || "Não foi possível consultar os dados reais.";
+      if (serverAsleep) {
+        state.serverReady = false;
+        state.mode = "waking";
+        state.lastErrorServer = true;
+        state.pendingSearch = true;
+        scheduleServerRetry();
+        updateSourceUI();
+        updateSearchCount();
+      }
       setLoading(false);
       renderResults();
       toast(state.lastError, { tone: "warn", duration: 7000 });
@@ -671,19 +701,28 @@
     const dot = $("#sourceDot");
     const connect = $("#connectGoogleBtn");
 
+    const waking = state.mode === "waking";
+    const checking = state.mode === "checking" || waking;
     const google = state.lastSource === "google" || (!state.lastSource && state.googleReady);
     const osm = state.lastSource === "openstreetmap" || (!state.lastSource && !state.googleReady && state.serverReady);
-    const offline = !state.serverReady && state.mode !== "checking";
-    const checking = state.mode === "checking";
+    const offline = !state.serverReady && !checking;
     const offlineLabel = IS_LOCAL_HOST ? "Servidor offline" : "Serviço indisponível";
     const offlineHint = IS_LOCAL_HOST
       ? "Servidor local offline · veja o README"
-      : "Serviço público indisponível · recarregue";
+      : "Serviço público indisponível · tentando de novo";
     const offlineStrip = IS_LOCAL_HOST
       ? "Servidor local offline. Rode `python server.py` dentro de garimpa/ e recarregue."
-      : "O serviço público não respondeu. Recarregue a página em alguns segundos.";
+      : "O serviço público não respondeu. Vou tentar de novo automaticamente.";
 
-    badge.textContent = google ? "Google Places" : osm ? "OpenStreetMap" : checking ? "verificando" : "aguardando busca";
+    badge.textContent = google
+      ? "Google Places"
+      : osm
+        ? "OpenStreetMap"
+        : waking
+          ? "acordando"
+          : checking
+            ? "verificando"
+            : "aguardando busca";
     badge.classList.toggle("is-live", google);
     badge.classList.toggle("is-osm", osm);
 
@@ -696,26 +735,32 @@
         ? "OpenStreetMap"
         : offline
           ? offlineLabel
-          : checking
-            ? "Conectando..."
-            : "Dados reais";
+          : waking
+            ? "Acordando..."
+            : checking
+              ? "Conectando..."
+              : "Dados reais";
 
-    if (hint) hint.textContent = checking
-      ? "Digite e escolha · verificando a fonte"
-      : offline
-        ? offlineHint
-        : google
-          ? "Digite e escolha · fonte Google Places"
-          : "Digite e escolha · fonte OpenStreetMap";
+    if (hint) hint.textContent = waking
+      ? "Digite e escolha · acordando o serviço"
+      : checking
+        ? "Digite e escolha · verificando a fonte"
+        : offline
+          ? offlineHint
+          : google
+            ? "Digite e escolha · fonte Google Places"
+            : "Digite e escolha · fonte OpenStreetMap";
 
     if (stripText) {
-      stripText.textContent = checking
-        ? "Verificando as fontes de dados..."
-        : offline
-          ? offlineStrip
-          : google
-            ? "Google Places conectado. Nota, avaliações, site e telefone vêm do Google."
-            : "OpenStreetMap ativo. Dados reais e abertos; o Google Places ainda não está conectado.";
+      stripText.textContent = waking
+        ? "Acordando o serviço público... a primeira busca pode levar até um minuto."
+        : checking
+          ? "Verificando as fontes de dados..."
+          : offline
+            ? offlineStrip
+            : google
+              ? "Google Places conectado. Nota, avaliações, site e telefone vêm do Google."
+              : "OpenStreetMap ativo. Dados reais e abertos; o Google Places ainda não está conectado.";
     }
     if (dot) {
       dot.className = `source-dot${google ? " is-google" : osm ? " is-osm" : offline ? " is-offline" : " is-checking"}`;
@@ -991,50 +1036,99 @@
     window.scrollTo({ top: Math.max(0, top), behavior });
   }
 
-  async function checkServer() {
-    const timeoutMs = IS_LOCAL_HOST ? 4500 : 70000;
-    let timer = null;
-    let wakeTimer = null;
-    if (!IS_LOCAL_HOST) {
-      wakeTimer = setTimeout(() => {
-        if (state.mode !== "checking") return;
-        const stripText = $("#sourceText");
-        const hint = $("#cityHint");
-        if (stripText) stripText.textContent = "Acordando o serviço público... isso pode levar até um minuto.";
-        if (hint) hint.textContent = "Aguarde · acordando o serviço";
-      }, 5000);
+  function scheduleServerRetry() {
+    if (serverRetryTimer || state.serverReady) return;
+    serverRetryTimer = setTimeout(async () => {
+      serverRetryTimer = null;
+      if (state.serverReady) return;
+      const ready = await checkServer({ quiet: true, timeoutMs: 15000 });
+      if (!ready) {
+        serverRetryDelay = Math.min(Math.round(serverRetryDelay * 1.6), 60000);
+        scheduleServerRetry();
+      }
+    }, serverRetryDelay);
+  }
+
+  async function checkServer({ quiet = false, timeoutMs = 0 } = {}) {
+    if (state.serverReady) return true;
+    if (serverCheckPromise) return serverCheckPromise;
+    const wait = timeoutMs || (IS_LOCAL_HOST ? 4500 : 25000);
+    serverCheckPromise = (async () => {
+      let wakeTimer = null;
+      try {
+        if (!quiet && !IS_LOCAL_HOST) {
+          wakeTimer = setTimeout(() => {
+            if (state.serverReady) return;
+            state.mode = "waking";
+            updateSourceUI();
+            updateSearchCount();
+          }, 5000);
+        }
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), wait);
+        let res;
+        try {
+          res = await fetch(`/api/health?wake=${Date.now()}`, { cache: "no-store", signal: controller.signal });
+        } finally {
+          clearTimeout(timer);
+        }
+        if (!res.ok) throw new Error(`servidor respondeu ${res.status}`);
+        const data = await res.json();
+        if (!data || data.ok === false) throw new Error("resposta inválida");
+        state.serverReady = true;
+        state.googleReady = !!data.google;
+        state.allowKeySave = data.allowKeySave !== false;
+        state.osmReady = data.osm !== false;
+        state.mode = state.googleReady ? "google" : "osm";
+        serverRetryDelay = 4000;
+        if (serverRetryTimer) {
+          clearTimeout(serverRetryTimer);
+          serverRetryTimer = null;
+        }
+        if (state.lastErrorServer) {
+          state.lastError = "";
+          state.lastErrorServer = false;
+        }
+        updateSourceUI();
+        updateSearchCount();
+        renderResults();
+        if (state.pendingSearch && !state.loading) {
+          state.pendingSearch = false;
+          toast("Serviço de volta. Refazendo a busca...", { tone: "ok", duration: 4000 });
+          setTimeout(() => fetchSearch({ scroll: false }), 0);
+        }
+        return true;
+      } catch (error) {
+        state.serverReady = false;
+        state.mode = "waking";
+        if (!quiet) {
+          updateSourceUI();
+          updateSearchCount();
+        }
+        scheduleServerRetry();
+        return false;
+      } finally {
+        if (wakeTimer) clearTimeout(wakeTimer);
+        serverCheckPromise = null;
+      }
+    })();
+    return serverCheckPromise;
+  }
+
+  async function waitForServer(timeoutMs = 95000) {
+    if (state.serverReady) return true;
+    const started = Date.now();
+    state.mode = "waking";
+    updateSourceUI();
+    updateSearchCount();
+    const label = $(".btn-search-label");
+    while (Date.now() - started < timeoutMs) {
+      if (await checkServer({ quiet: true, timeoutMs: 15000 })) return true;
+      const elapsed = Math.round((Date.now() - started) / 1000);
+      if (label && !state.loading) label.textContent = `Acordando o serviço · ${elapsed}s`;
+      await new Promise((resolve) => setTimeout(resolve, 2500));
     }
-    try {
-      const controller = new AbortController();
-      timer = setTimeout(() => controller.abort(), timeoutMs);
-      const res = await fetch("/api/health", { cache: "no-store", signal: controller.signal });
-      if (!res.ok) throw new Error(`servidor respondeu ${res.status}`);
-      const data = await res.json();
-      state.serverReady = true;
-      state.googleReady = !!data.google;
-      state.allowKeySave = data.allowKeySave !== false;
-      state.osmReady = data.osm !== false;
-      state.mode = state.googleReady ? "google" : "osm";
-      updateSourceUI();
-      updateSearchCount();
-      renderResults();
-    } catch {
-      state.serverReady = false;
-      state.mode = "offline";
-      state.hasSearched = true;
-      state.lastError = IS_LOCAL_HOST
-        ? "O servidor local está offline. Abra o terminal dentro da pasta garimpa e rode `python server.py`; depois recarregue esta página."
-        : "O serviço público demorou para responder. Recarregue a página em alguns segundos.";
-      updateSourceUI();
-      updateSearchCount();
-      renderResults();
-      toast(IS_LOCAL_HOST
-        ? "Servidor local offline. Sem ele, não é possível consultar lugares reais."
-        : "Serviço público indisponível agora. Recarregue a página em alguns segundos.", { tone: "warn", duration: 8000 });
-    } finally {
-      if (timer) clearTimeout(timer);
-      if (wakeTimer) clearTimeout(wakeTimer);
-    }
+    return false;
   }
 
   function onScroll() {
