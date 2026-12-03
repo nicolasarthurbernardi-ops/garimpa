@@ -84,13 +84,12 @@ para preservar o link público e o deploy.
 
 - Repositório: https://github.com/nicolasarthurbernardi-ops/garimpa
 - Link: https://garimpa-prospeccao.onrender.com
-- Deploy ao vivo: commit `20e24cd` no branch `main`, publicado em 02/12/2026 às
-  15:59 (GMT-3) via **Manual Deploy → Deploy latest commit**. O serviço continua
-  com deploy automático configurado, mas o webhook do GitHub não disparou nos
-  pushes anteriores; se isso repetir, usar o deploy manual.
-- Versão no ar: `styles.css?v=20261202-02` e `app.js?v=20261202-02`.
-- Web Service Python no Render (plano free), blueprint `garimpa`, deploy
-  automático configurado, mas o webhook do GitHub falhou de novo em 03/12/2026.
+- Deploy ao vivo: commit `89c7759` (inclui o código do `cb34b30`), publicado em
+  03/12/2026 às 18:22 UTC via **Manual Deploy → Deploy latest commit**. O serviço
+  continua com deploy automático configurado, mas o webhook do GitHub falhou de
+  novo; se isso repetir, usar o deploy manual.
+- Versão no ar: `styles.css?v=20261202-02` e `app.js?v=20261203-01`.
+- Web Service Python no Render (plano free), blueprint `garimpa`.
 - `GARIMPA_PUBLIC=1`: esconde “Conectar Google Places” e bloqueia `POST /api/key`.
 - Limites públicos: 30 buscas/min e 240 sugestões/min por IP.
 - Keepalive: `.github/workflows/keepalive.yml` roda um job de 5 h 50 min a cada
@@ -111,11 +110,10 @@ para preservar o link público e o deploy.
 - O keepalive curto do GitHub era atrasado para cerca de 2 h. O workflow novo
   começa a cada 4 h, dura 5 h 50 min e pinga a cada 8 min; a execução manual
   `47167564907` foi disparada em 03/12/2026 às 17:53 UTC.
-- Às 18:10 UTC de 03/12/2026 o Render ainda servia a versão anterior
-  (`20261202-02`) e sem CORS; o deploy automático não disparou. Enquanto o
-  deploy manual não for feito, a busca pública continua funcionando (teste com
-  339 leads em São Paulo) e o metier acorda o serviço pelo fallback do
-  `favicon.svg`. O deploy manual libera o CORS e a repetição automática.
+- O Render não publicou sozinho o commit; às 18:10 UTC ainda servia a versão
+  anterior (`20261202-02`) e sem CORS. O deploy manual foi feito e, às 18:22 UTC,
+  a URL pública passou a servir `app.js?v=20261203-01`, com
+  `Access-Control-Allow-Origin: *` em `/api/health` e `OPTIONS` respondendo 204.
 
 ## Verificado
 
@@ -147,16 +145,20 @@ para preservar o link público e o deploy.
 - `/api/health` em produção: 200, `google:false`, `osm:true`, fonte
   `openstreetmap`. Busca real em Curitiba com `categories=padaria`: 200 e 202
   estabelecimentos retornados.
-- Em 03/12/2026, busca pública pela interface em São Paulo: 339 negócios no
-  filtro, 3 com WhatsApp e 2 só no Instagram, sem erro no console.
+- Em 03/12/2026, após o deploy manual, a versão pública passou a responder
+  `app.js?v=20261203-01` e CORS `*`. `OPTIONS /api/search` respondeu 204 com
+  `Access-Control-Allow-Methods: GET, POST, OPTIONS`.
+- Busca pública pela interface em São Paulo: 339 negócios no filtro, 3 com
+  WhatsApp e 2 só no Instagram, sem erro no console.
 - Teste de resiliência local: servidor parado → `Acordando o serviço...` →
   servidor reiniciado → busca refeita sozinha com 360 leads, sem erro.
-- Painel do metier na prévia pública: o iframe só recebeu `src` depois da
-  sondagem de saúde; o tracker abriu, sem a tela de abertura do Render. A busca
-  foi executada dentro do iframe, em São Paulo, e voltou com 339 negócios,
-  3 com WhatsApp e 2 só no Instagram; sem erro de JavaScript.
-- Keepalive novo: execução manual `47167564907` iniciada com sucesso em
-  03/12/2026 às 17:53 UTC.
+- Painel do metier na prévia pública, já com o tracker novo: o iframe recebeu
+  `src` depois de `/api/health` responder 200 com CORS, sem passar pelo
+  fallback; o tracker abriu sem a tela de abertura do Render. A busca foi
+  executada dentro do iframe, em São Paulo, e voltou com 339 negócios, 3 com
+  WhatsApp e 2 só no Instagram; sem erro de JavaScript.
+- Keepalive novo: execução manual `47167564907` em andamento desde 03/12/2026
+  às 17:53 UTC.
 
 ## Pendências conhecidas
 
@@ -176,20 +178,15 @@ para preservar o link público e o deploy.
   no toast; não é um bug, mas a mensagem pode ser refinada.
 - O deploy automático do Render não disparou nos pushes de 02/12/2026 nem no
   `cb34b30` de 03/12/2026, mesmo com o repositório conectado. O redeploy manual
-  resolveu na primeira vez; o webhook precisa ser reconectado no painel do
-  Render.
-- **Deploy manual pendente** do commit `cb34b30` para liberar CORS e a repetição
-  automática da busca na versão pública.
+  resolveu as duas vezes; o webhook precisa ser reconectado no painel do Render
+  para os próximos pushes publicarem sozinhos.
 
 ## Próximos passos
 
-1. No Render, abrir o serviço do tracker e usar
-   **Manual Deploy → Deploy latest commit** para publicar o `cb34b30`.
-2. Conferir na URL pública `app.js?v=20261203-01` e o cabeçalho
-   `Access-Control-Allow-Origin: *` em `/api/health`.
-3. Repetir a busca pública e abrir o tracker pelo painel do metier.
-4. Testar com uma chave real do Google Places (incluindo erro de cota/chave).
-5. Revisar os termos do Google, a LGPD e as regras do WhatsApp antes de uso
+1. Reconectar a integração do GitHub no painel do Render para o deploy
+   automático voltar; até lá, usar **Manual Deploy → Deploy latest commit**.
+2. Testar com uma chave real do Google Places (incluindo erro de cota/chave).
+3. Revisar os termos do Google, a LGPD e as regras do WhatsApp antes de uso
    comercial.
-6. Avaliar paginação/limite maior no Overpass e um servidor próprio.
-7. Opcional: configurar um domínio próprio no Render.
+4. Avaliar paginação/limite maior no Overpass e um servidor próprio.
+5. Opcional: configurar um domínio próprio no Render.

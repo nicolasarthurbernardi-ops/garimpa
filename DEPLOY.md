@@ -15,10 +15,11 @@ falha ou atraso do GitHub.
 - Link: <https://garimpa-prospeccao.onrender.com>
 - Nome exibido: **Metier Leads Tracker**. Repositório, blueprint e URL mantêm
   `garimpa` para não quebrar o deploy nem o link público.
-- Blueprint: `garimpa`, com deploy automático configurado, mas o webhook do
-  GitHub não disparou nos pushes de 03/12/2026. O commit `cb34b30` (CORS +
-  repetição automática da busca) está no `main` e precisa de um
-  **Manual Deploy → Deploy latest commit**.
+- Blueprint: `garimpa`. O deploy automático está configurado, mas o webhook do
+  GitHub não disparou nos pushes de 03/12/2026; o commit `cb34b30` (CORS +
+  repetição automática da busca) foi publicado com **Manual Deploy → Deploy
+  latest commit** em 03/12/2026 às 18:22 UTC. A URL pública serve
+  `app.js?v=20261203-01` e CORS `*`.
 - Keepalive: ativo; a variável `GARIMPA_URL` está cadastrada. O job roda 5 h 50
   min a cada 4 h e consulta `/api/health` a cada 8 min.
 - Sem login: a busca, **Meus leads** e o WhatsApp funcionam sem conta. Não há
