@@ -152,8 +152,9 @@ para preservar o link público e o deploy.
 - Teste de resiliência local: servidor parado → `Acordando o serviço...` →
   servidor reiniciado → busca refeita sozinha com 360 leads, sem erro.
 - Painel do metier na prévia pública: o iframe só recebeu `src` depois da
-  sondagem de saúde; o tracker abriu, sem a tela de abertura do Render e sem
-  erro de JavaScript.
+  sondagem de saúde; o tracker abriu, sem a tela de abertura do Render. A busca
+  foi executada dentro do iframe, em São Paulo, e voltou com 339 negócios,
+  3 com WhatsApp e 2 só no Instagram; sem erro de JavaScript.
 - Keepalive novo: execução manual `47167564907` iniciada com sucesso em
   03/12/2026 às 17:53 UTC.
 
